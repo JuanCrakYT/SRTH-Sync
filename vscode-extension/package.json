@@ -1,0 +1,39 @@
+{
+  "name": "scratch-srth",
+  "displayName": "Scratch SRTH",
+  "description": "Escribe proyectos de Scratch como código .srth y sincronízalos con el navegador (addon srth-sync).",
+  "version": "1.0.0",
+  "publisher": "scratch-conversor",
+  "license": "MIT",
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages", "Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:srth", "workspaceContains:**/stage.srth", "onCommand:srth.startServer", "onCommand:srth.newProject", "onCommand:srth.importSb3"],
+  "contributes": {
+    "languages": [{ "id": "srth", "aliases": ["Scratch SRTH", "srth"], "extensions": [".srth"], "configuration": "./language-configuration.json" }],
+    "grammars": [{ "language": "srth", "scopeName": "source.srth", "path": "./syntaxes/srth.tmLanguage.json" }],
+    "commands": [
+      { "command": "srth.startServer", "title": "Scratch: Start Server" },
+      { "command": "srth.stopServer", "title": "Scratch: Stop Server" },
+      { "command": "srth.push", "title": "Scratch: Push to Browser" },
+      { "command": "srth.pushFull", "title": "Scratch: Push Full Project to Browser (reload)" },
+      { "command": "srth.pull", "title": "Scratch: Pull from Browser" },
+      { "command": "srth.greenFlag", "title": "Scratch: Green Flag" },
+      { "command": "srth.stopAll", "title": "Scratch: Stop All" },
+      { "command": "srth.check", "title": "Scratch: Check Project" },
+      { "command": "srth.newProject", "title": "Scratch: New Project" },
+      { "command": "srth.importSb3", "title": "Scratch: Import .sb3" },
+      { "command": "srth.exportSb3", "title": "Scratch: Export .sb3" },
+      { "command": "srth.menu", "title": "Scratch: Show Menu" }
+    ],
+    "configuration": {
+      "title": "Scratch SRTH",
+      "properties": {
+        "srth.port": { "type": "number", "default": 8765, "description": "Puerto del servidor local (debe coincidir con el del addon)." },
+        "srth.autoStart": { "type": "boolean", "default": true, "description": "Iniciar el servidor al abrir un proyecto .srth." },
+        "srth.autoPush": { "type": "boolean", "default": true, "description": "Enviar al navegador cada vez que guardas un archivo .srth / data.json." },
+        "srth.allowedOrigins": { "type": "array", "items": { "type": "string" }, "default": ["https://scratch.mit.edu", "https://scratchfoundation.github.io", "http://localhost:8601", "http://127.0.0.1:8601", "https://turbowarp.org"], "description": "Orígenes web autorizados a conectarse al servidor." }
+      }
+    }
+  }
+}

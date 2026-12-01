@@ -1,0 +1,22 @@
+{
+  "scopeName": "source.srth",
+  "name": "Scratch SRTH",
+  "patterns": [
+    { "name": "comment.line.srth", "match": "(?<![A-Za-z0-9_])#(?![0-9a-fA-F]{3}\\b|[0-9a-fA-F]{6}\\b).*$|//.*$" },
+    { "name": "string.quoted.double.srth", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.srth", "match": "\\\\." }] },
+    { "name": "string.quoted.single.srth", "begin": "'", "end": "'", "patterns": [{ "name": "constant.character.escape.srth", "match": "\\\\." }] },
+    { "name": "constant.other.color.srth", "match": "#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\\b" },
+    { "name": "constant.numeric.srth", "match": "(?<![A-Za-z_])-?\\b\\d+(\\.\\d+)?([eE][+-]?\\d+)?\\b" },
+    { "name": "storage.type.function.srth", "match": "^\\s*(def)\\b" },
+    { "name": "storage.modifier.srth", "match": "^\\s*@(warp|proc)\\b" },
+    { "name": "markup.heading.hat.srth", "match": "^(when[_\\[]\\w*|when_i_start_as_a_clone)" },
+    { "name": "keyword.control.srth", "match": "\\b(if|else|then|forever|repeat|repeat_until|wait_until|pass)\\b" },
+    { "name": "keyword.operator.word.srth", "match": "\\b(and|or|not)\\b" },
+    { "name": "constant.language.srth", "match": "\\b(true|false)\\b" },
+    { "name": "keyword.operator.srth", "match": "==|!=|<=|>=|[+\\-*/%<>]" },
+    { "name": "variable.other.srth", "match": "\\b(var|variables|list|lis|arg|param)\\.(\"[^\"]*\"|[A-Za-z0-9_#]+)" },
+    { "name": "support.type.category.srth", "match": "\\b(motion|mot|looks|loo|sound|sou|events|eve|control|con|sensing|sen|operators|ope|pen|raw)\\.(?=[A-Za-z_\\[(])" },
+    { "name": "variable.parameter.srth", "match": "\\[[^\\]\\n]*\\]" },
+    { "name": "support.function.srth", "match": "[A-Za-z_][A-Za-z0-9_#]*(?=[(\\[])" }
+  ]
+}

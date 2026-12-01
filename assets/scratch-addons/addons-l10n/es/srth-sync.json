@@ -1,0 +1,10 @@
+{
+  "srth-sync/@name": "SRTH Sync (VS Code)",
+  "srth-sync/@description": "Vincula el editor de Scratch con VS Code mediante un servidor local para escribir tu proyecto como archivos de texto .srth.",
+  "srth-sync/@info-needsVsCode": "Instala la extensión \"Scratch SRTH\" de VS Code y ejecuta \"Scratch: Start Server\". Este addon solo se conecta a 127.0.0.1 (tu propio equipo).",
+  "srth-sync/@settings-name-port": "Puerto del servidor",
+  "srth-sync/@settings-name-autoconnect": "Conectar automáticamente",
+  "srth-sync/connected": "Conectado a VS Code (puerto {port}). Clic para desconectar.",
+  "srth-sync/connecting": "Conectando con VS Code...",
+  "srth-sync/disconnected": "Sin conexión con VS Code. Clic para conectar."
+}

@@ -1,0 +1,107 @@
+'use strict';
+// Extensión VS Code (vscode simulado) <-> WebSocket <-> userscript REAL del addon <-> scratch-vm REAL
+const fs = require('fs'), path = require('path'), os = require('os'), Module = require('module');
+const VM_PATH = process.env.VM_PATH || '/tmp/claude-0/vmtest/node_modules/scratch-vm';
+if (!fs.existsSync(VM_PATH)) { console.log('SKIP: scratch-vm no instalado'); process.exit(0); }
+const VirtualMachine = require(VM_PATH);
+const core = require('../src/core');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const PORT = 18900;
+
+(async () => {
+  let bad = 0; const chk = (c, m) => { console.log((c ? '  ✔ ' : '  ✖ ') + m); if (!c) bad++; };
+  // ---- proyecto en disco
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'srth-int-'));
+  const files = core.template.newProject();
+  files.set('Sprite1/data.json', files.get('Sprite1/data.json').toString().replace('"variables": {}', '"variables": {"pasos": 0}'));
+  files.set('Sprite1/code.srth', '# mi comentario\nwhen_green_flag_clicked\n    go_to_x(0)y(0)\n');
+  core.writeFolder(dir, files);
+
+  // ---- vscode simulado
+  const cmds = {}, msgs = [], saveHandlers = [], diagStore = new Map();
+  const vscode = {
+    workspace: { workspaceFolders: [{ uri: { fsPath: dir } }], getConfiguration: () => ({ get: k => ({ port: PORT, autoStart: true, autoPush: true, allowedOrigins: ['https://scratch.mit.edu'] })[k] }),
+      onDidSaveTextDocument: f => { saveHandlers.push(f); return { dispose() {} }; }, onDidOpenTextDocument: () => ({}), onDidChangeTextDocument: () => ({}), onDidChangeWorkspaceFolders: () => ({}), textDocuments: [] },
+    window: { createOutputChannel: () => ({ appendLine: m => process.env.V && console.log('   [ext]', m), dispose() {} }), createStatusBarItem: () => ({ show() {}, dispose() {} }),
+      showInformationMessage: async m => { msgs.push(['info', m]); }, showErrorMessage: async m => { msgs.push(['error', m]); },
+      showWarningMessage: async (m, ...a) => { msgs.push(['warn', m]); return a.find(x => typeof x === 'string'); }, setStatusBarMessage() {} },
+    languages: { createDiagnosticCollection: () => ({ clear: () => diagStore.clear(), set: (u, l) => diagStore.set(u.toString(), l), delete: u => diagStore.delete(u.toString()), dispose() {} }), registerCompletionItemProvider: () => ({}) },
+    commands: { registerCommand: (id, fn) => { cmds[id] = fn; return { dispose() {} }; }, executeCommand: async () => {} },
+    Uri: { file: p => ({ fsPath: p, toString: () => 'file://' + p }) }, Range: class { constructor(...a) { this.a = a; } },
+    Diagnostic: class { constructor(r, m, s) { this.range = r; this.message = m; this.severity = s; } }, DiagnosticSeverity: { Error: 0, Information: 2 },
+    StatusBarAlignment: { Left: 1 }, ThemeColor: class {}, CompletionItemKind: {}, CompletionItem: class {}, SnippetString: class {},
+  };
+  const orig = Module._load;
+  Module._load = function (req, ...r) { return req === 'vscode' ? vscode : orig.call(this, req, ...r); };
+  const ext = require('../vscode-extension/extension.js');
+  ext.activate({ subscriptions: [] });
+  await sleep(300);
+
+  // ---- navegador simulado: VM real + userscript real del addon
+  const aDir = path.join(__dirname, '../assets/scratch-addons/addons/srth-sync');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'srth-addon-'));
+  fs.writeFileSync(path.join(tmp, 'protocol.mjs'), fs.readFileSync(path.join(aDir, 'protocol.js')));
+  fs.writeFileSync(path.join(tmp, 'userscript.mjs'), fs.readFileSync(path.join(aDir, 'userscript.js'), 'utf8').replace('./protocol.js', './protocol.mjs'));
+  const vm = new VirtualMachine();
+  await vm.loadProject(core.packFolder(core.readFolder(dir)).sb3);
+  // un VM sin navegador no tiene storage: hidratamos los assets como lo haría el editor real
+  { const zip = core.zip.readZip(core.packFolder(core.readFolder(dir)).sb3);
+    for (const t of vm.runtime.targets) for (const a of [...t.sprite.costumes_, ...t.sprite.sounds]) {
+      const name = a.md5 || `${a.assetId}.${a.dataFormat}`; a.asset = { assetId: a.assetId, dataFormat: a.dataFormat, data: zip.get(name) }; } }
+  vm.start();
+  global.document = { title: 'Scratch', createElement: () => ({ style: {}, append() {}, addEventListener() {}, appendChild() {} }) };
+  const addon = { tab: { editorMode: 'editor', traps: { vm }, waitForElement: () => new Promise(() => {}), displayNoneWhileDisabled() {} },
+    settings: { get: k => ({ port: PORT, autoconnect: true })[k], addEventListener() {} }, self: { disabled: false, addEventListener() {} } };
+  const mod = await import(path.join(tmp, 'userscript.mjs'));
+  mod.default({ addon, console, msg: k => k });
+  for (let i = 0; i < 40 && !(await tryConn()); i++) await sleep(150);
+  async function tryConn() { return cmdsReady(); }
+  function cmdsReady() { return serverConnected(); }
+  function serverConnected() { try { return global.__srv && global.__srv.connected; } catch { return false; } }
+  await sleep(800);
+  const sprite = () => vm.runtime.targets.find(t => t.sprite && t.sprite.name === 'Sprite1');
+
+  console.log('1) guardar un .srth -> se envía solo al navegador');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), '# mi comentario\nwhen_green_flag_clicked\n    go_to_x(0)y(0)\n    repeat(4):\n        change_x_by(10)\n        change[pasos]by(1)\n');
+  const doc = p => ({ uri: vscode.Uri.file(path.join(dir, p)), languageId: 'srth', getText: () => fs.readFileSync(path.join(dir, p), 'utf8') });
+  saveHandlers.forEach(h => h(doc('Sprite1/code.srth')));
+  await sleep(1200);
+  vm.greenFlag(); await sleep(1500); vm.stopAll();
+  chk(sprite().x === 40, `el código nuevo corre en el VM (x=${sprite().x}, esperado 40)`);
+  chk(Object.values(sprite().variables).find(v => v.name === 'pasos').value === 4, 'variable pasos = 4');
+
+  console.log('2) error de sintaxis -> diagnóstico, NO se envía');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), 'when_green_flag_clicked\n    mover_fantasma(3)\n');
+  saveHandlers.forEach(h => h(doc('Sprite1/code.srth')));
+  await sleep(1000);
+  const d = [...diagStore.values()].flat();
+  chk(d.length > 0 && /No se reconoce/.test(d[0].message), `diagnóstico: "${d[0] && d[0].message}"`);
+  chk(Object.keys(sprite().blocks._blocks).length > 5 && !Object.values(sprite().blocks._blocks).some(b => b.opcode === 'motion_xx'), 'el navegador conserva el código anterior');
+
+  console.log('3) variable nueva usada sin declarar -> se declara sola en data.json');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), 'when_green_flag_clicked\n    set[vidas]to(3)\n');
+  saveHandlers.forEach(h => h(doc('Sprite1/code.srth')));
+  await sleep(1000);
+  chk(JSON.parse(fs.readFileSync(path.join(dir, 'Sprite1/data.json'))).variables.vidas === 0, 'data.json ahora declara "vidas"');
+  chk(!!Object.values(sprite().variables).find(v => v.name === 'vidas'), 'variable "vidas" existe en el VM');
+
+  console.log('4) Pull: cambios del navegador vuelven a los archivos (y se conservan comentarios)');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), '# mi comentario\nwhen_green_flag_clicked\n    set[vidas]to(3)\n');
+  sprite().setXY(120, 55);
+  await cmds['srth.pull']();
+  const dj = JSON.parse(fs.readFileSync(path.join(dir, 'Sprite1/data.json')));
+  chk(dj.position.x === 120 && dj.position.y === 55, `data.json trae la posición del navegador (${JSON.stringify(dj.position)})`);
+  chk(fs.readFileSync(path.join(dir, 'Sprite1/code.srth'), 'utf8').startsWith('# mi comentario'), 'el comentario del .srth se conservó (código equivalente)');
+
+  console.log('5) Green Flag / Stop desde VS Code');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), 'when_green_flag_clicked\n    set_y_to(77)\n');
+  saveHandlers.forEach(h => h(doc('Sprite1/code.srth'))); await sleep(900);
+  await cmds['srth.greenFlag'](); await sleep(500);
+  chk(sprite().y === 77, `greenFlag remoto ejecutó el script (y=${sprite().y})`);
+  await cmds['srth.stopAll']();
+
+  console.log('6) Exportar .sb3 desde la carpeta');
+  chk(!!core.packFolder(core.readFolder(dir)).sb3.length, 'packFolder OK tras todos los cambios');
+  console.log(bad ? `\n${bad} fallo(s)` : '\nIntegración extensión ↔ addon ↔ VM real: TODO OK ✔');
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const core = require('./core');
+const { newProject } = require('./core/template');
+
+const { readFolder, writeFolder } = require('./core/fsutil');
+const die = m => { console.error('error: ' + m); process.exit(1); };
+
+const USAGE = `Scratch Conversor (.srth)
+  unpack <archivo.sb3> [carpeta]   Convierte un .sb3 en una carpeta de proyecto (.srth + assets)
+  pack   <carpeta> [salida.sb3]    Compila la carpeta y genera un .sb3
+  check  <carpeta>                 Compila y muestra errores de sintaxis (sin generar nada)
+  new    <carpeta>                 Crea un proyecto nuevo con la estructura estándar
+  serve  <carpeta> [--port N] [--watch] [--pull]
+                                   Servidor localhost para el addon del navegador
+                                     --pull   al conectar, trae el proyecto del navegador a la carpeta
+                                     --watch  al guardar un archivo, lo envía al navegador`;
+
+async function main(argv) {
+  const [cmd, ...rest] = argv;
+  const flags = {}, pos = [];
+  for (let i = 0; i < rest.length; i++) { if (rest[i].startsWith('--')) { const k = rest[i].slice(2); flags[k] = /^\d+$/.test(rest[i + 1] || '') ? rest[++i] : true; } else pos.push(rest[i]); }
+  switch (cmd) {
+    case 'unpack': {
+      if (!pos[0]) die('falta el archivo .sb3');
+      const out = pos[1] || path.basename(pos[0]).replace(/\.sb3$/i, '');
+      if (fs.existsSync(out) && fs.readdirSync(out).length) die(`la carpeta "${out}" ya existe y no está vacía`);
+      const { files, warnings } = core.unpackSb3(fs.readFileSync(pos[0]));
+      writeFolder(out, files);
+      warnings.forEach(w => console.warn('aviso: ' + w));
+      console.log(`✔ ${files.size} archivos escritos en ${out}/`);
+      break;
+    }
+    case 'pack': {
+      if (!pos[0]) die('falta la carpeta del proyecto');
+      const out = pos[1] || path.basename(path.resolve(pos[0])) + '.sb3';
+      try { const { sb3 } = core.packFolder(readFolder(pos[0])); fs.writeFileSync(out, sb3); console.log(`✔ ${out} (${(sb3.length / 1e6).toFixed(2)} MB)`); }
+      catch (e) { die(e.message); }
+      break;
+    }
+    case 'check': {
+      if (!pos[0]) die('falta la carpeta del proyecto');
+      const cp = core.compileProject(readFolder(pos[0]), { autoDeclare: false });
+      cp.errors.forEach(e => console.log(`${e.file}:${e.line}: ${e.msg}`));
+      console.log(cp.errors.length ? `✖ ${cp.errors.length} error(es)` : `✔ sin errores (${cp.results.length} objetos)`);
+      process.exit(cp.errors.length ? 1 : 0);
+      break;
+    }
+    case 'new': {
+      if (!pos[0]) die('falta el nombre de la carpeta');
+      if (fs.existsSync(pos[0]) && fs.readdirSync(pos[0]).length) die('la carpeta ya existe y no está vacía');
+      writeFolder(pos[0], newProject());
+      console.log(`✔ proyecto creado en ${pos[0]}/`);
+      break;
+    }
+    case 'serve': {
+      if (!pos[0]) die('falta la carpeta del proyecto');
+      const { LinkServer } = require('./server/link');
+      const srv = new LinkServer({ port: Number(flags.port) || 8765 });
+      const port = await srv.start();
+      console.log(`Servidor en ws://127.0.0.1:${port}  (Ctrl+C para salir)`);
+      const push = async only => {
+        try { const { buildApplyPayload } = require('./core/livepayload'); const p = buildApplyPayload(readFolder(pos[0]), only); const r = await srv.apply(p.targets); console.log(`→ enviado${only ? ' ' + only : ''} (${r.applied || p.targets.length} objeto/s)`); }
+        catch (e) { console.error('✖ ' + (e.details ? e.details.map(x => `${x.file}:${x.line}: ${x.msg}`).join('\n') : e.message)); }
+      };
+      srv.on('hello', async h => {
+        console.log(`✔ navegador conectado (${h.client || '?'} v${h.version || '?'})`);
+        if (flags.pull) { try { const { files } = core.unpackSb3(await srv.pullSb3()); writeFolder(pos[0], files); console.log('← proyecto traído del navegador'); } catch (e) { console.error('✖ ' + e.message); } }
+      });
+      srv.on('disconnect', () => console.log('navegador desconectado'));
+      if (flags.watch) {
+        let t; fs.watch(pos[0], { recursive: true }, (ev, f) => { if (!f || !/\.srth$|data\.json$/.test(f)) return; clearTimeout(t); t = setTimeout(() => push(), 250); });
+      }
+      await new Promise(() => {});
+      break;
+    }
+    default: console.log(USAGE); process.exit(cmd ? 1 : 0);
+  }
+}
+main(process.argv.slice(2)).catch(e => die(e.stack || e.message));

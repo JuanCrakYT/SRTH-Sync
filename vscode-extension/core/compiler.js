@@ -1,0 +1,525 @@
+'use strict';
+const B = require('./blocks');
+const { parse, parseExpr, splitTop, readString, SrthError } = require('./parser');
+
+const norm = s => String(s).trim().toLowerCase().replace(/-/g, '_');
+const trimU = B.trimU;
+
+function unquote(s) {
+  s = s.trim();
+  if (s[0] === '"' || s[0] === "'") { const r = readString(s, 0, 0); return r.value; }
+  return s;
+}
+function bracketValue(s) { return unquote(s); }
+
+// labels <-> proccode ---------------------------------------------------------
+function proccodeFromLabels(labels, params) {
+  const toks = [];
+  labels.forEach((l, i) => { if (l !== '') toks.push(l); if (i < params.length) toks.push(params[i].bool ? '%b' : '%s'); });
+  return toks.join(' ');
+}
+function labelsOfProccode(pc) {
+  const parts = pc.split(/(%[sbn])/);
+  const labels = [], args = [];
+  let cur = '';
+  for (const p of parts) {
+    if (/^%[sbn]$/.test(p)) { labels.push(cur.trim()); cur = ''; args.push(p === '%b'); }
+    else cur += p;
+  }
+  labels.push(cur.trim());
+  return { labels, bools: args };
+}
+const labelKey = labels => labels.map(l => l.trim()).join('\u0001');
+
+function layout(tops, sizeOf) {
+  // empaquetado en columnas (los scripts se colocan en el orden del archivo)
+  let x = 20, y = 20, colW = 0;
+  const MAXY = 2400;
+  for (const t of tops) {
+    const h = sizeOf(t);
+    if (y > 20 && y + h > MAXY) { x += colW + 80; y = 20; colW = 0; }
+    t.x = x; t.y = y;
+    y += h + 60;
+    colW = Math.max(colW, 460);
+  }
+}
+
+class Compiler {
+  constructor(opts) {
+    this.o = opts;
+    this.blocks = {};
+    this.errors = [];
+    this.warnings = [];
+    this.n = 0;
+    this.funcs = new Map();
+    this.curDef = null;
+    this.declared = { vars: [], lists: [], broadcasts: [] };
+    this.salt = opts.salt || 'q';
+  }
+  id() { return `${this.salt}${(this.n++).toString(36)}`; }
+  err(msg, line) { throw new SrthError(msg, line); }
+  mk(opcode, o = {}) {
+    const id = this.id();
+    const b = { id, opcode, inputs: o.inputs || {}, fields: o.fields || {}, next: null, topLevel: !!o.topLevel, parent: o.parent || null, shadow: !!o.shadow };
+    if (o.mutation) b.mutation = o.mutation;
+    this.blocks[id] = b;
+    return b;
+  }
+  // ---------- variables ----------
+  varRef(name, type, line) {
+    const o = this.o;
+    const tbl = type === 'list' ? 'lists' : 'vars';
+    let r = (o[tbl] && o[tbl][name]) || (o['global' + (type === 'list' ? 'Lists' : 'Vars')] && o['global' + (type === 'list' ? 'Lists' : 'Vars')][name]);
+    if (!r) {
+      if (!o.autoDeclare) this.err(`${type === 'list' ? 'Lista' : 'Variable'} "${name}" no declarada (agrégala en data.json)`, line);
+      const id = o.idFor(o.name, o.isStage ? 'global' : 'local', name, type);
+      r = { id };
+      (o.isStage ? o['global' + (type === 'list' ? 'Lists' : 'Vars')] : o[tbl])[name] = r;
+      this.declared[tbl].push({ name, id, target: o.name, global: !!o.isStage });
+      this.warnings.push({ line, msg: `${type === 'list' ? 'Lista' : 'Variable'} "${name}" declarada automáticamente` });
+    }
+    return r.id;
+  }
+  broadcastId(name) {
+    const m = this.o.broadcasts;
+    if (!m[name]) { m[name] = this.o.idFor('Stage', 'broadcast', name, 'broadcast_msg'); this.declared.broadcasts.push({ name, id: m[name] }); }
+    return m[name];
+  }
+  // ---------- resolución de chunks ----------
+  resolve(node) {
+    if (node.k !== 'chunk') return node;
+    if (node._r) return node._r;
+    return (node._r = this.resolveChunk(node));
+  }
+  resolveChunk(node) {
+    const line = node.line;
+    let segs = node.segs.slice();
+    let cat = null, prefix = null;
+    const f = segs[0];
+    if (f && f.t === 'w') {
+      const m = /^([A-Za-z]+)\.([\s\S]*)$/.exec(f.s);
+      if (m) {
+        const p = m[1].toLowerCase();
+        if (B.CATS[p] || ['arg', 'param', 'fun', 'func', 'function', 'raw'].includes(p) || (this.curDef && this.curDef.names.includes(m[1]))) {
+          prefix = p;
+          cat = B.CATS[p] || null;
+          if (this.curDef && this.curDef.names.includes(m[1]) && !B.CATS[p]) prefix = 'arg';
+          if (m[2]) segs[0] = { t: 'w', s: m[2] }; else segs.shift();
+        }
+      }
+    }
+    const single = segs.length === 1 && (segs[0].t === 'w' || segs[0].t === 's') ? segs[0].s : (segs.length === 1 && segs[0].t === 's' ? segs[0].s : null);
+    if (prefix === 'arg' || prefix === 'param') {
+      if (single === null) this.err('Referencia de argumento inválida', line);
+      return { k: 'arg', name: single, line };
+    }
+    if (prefix === 'raw') return { k: 'raw', segs, line };
+    if (cat === 'variables' && single !== null) return { k: 'var', name: single, line };
+    if (cat === 'list' && single !== null && !B.BY_SIG[norm(trimU(single))]) return { k: 'list', name: single, line };
+    // bloque integrado
+    if (prefix !== 'fun' && prefix !== 'func' && prefix !== 'function') {
+      const sig = segs.map(s => s.t === 'g' ? '@' : trimU(s.s).toLowerCase()).filter(s => s !== '').join('|');
+      let cands = (B.BY_SIG[sig] || []).slice();
+      if (cat) cands = cands.filter(d => d.cat === cat);
+      cands = cands.filter(d => segs.filter(s => s.t === 'g').length === d.slots.length && !segs.some(s => s.t === 's'));
+      if (cands.length > 1) {
+        const gs = segs.filter(s => s.t === 'g');
+        const score = d => d.slots.reduce((a, sl, i) => a + (sl.br === gs[i].br ? 1 : 0), 0);
+        const max = Math.max(...cands.map(score));
+        cands = cands.filter(d => score(d) === max);
+      }
+      if (cands.length > 1) {
+        const gs = segs.filter(s => s.t === 'g');
+        const ok = cands.filter(d => d.slots.every((sl, i) => {
+          if (!sl.type.startsWith('$')) return true;
+          return norm(bracketValue(gs[i].s)) in B.ENUMS[sl.type.slice(1)];
+        }));
+        if (ok.length) cands = ok;
+      }
+      if (cands.length > 1 && !cat) {
+        // sin prefijo: usa el valor del dropdown para decidir; si sigue ambiguo, error
+        this.err(`Bloque ambiguo "${sig}": usa un prefijo de categoría (${cands.map(c => c.cat).join('/')}.)`, line);
+      }
+      if (cands.length >= 1) return { k: 'block', def: cands[0], args: segs.filter(s => s.t === 'g').map(g => ({ br: g.br, s: g.s })), line };
+      if (single !== null && cat && !prefix) { /* nada */ }
+      if (cat && cat !== 'variables' && cat !== 'list') this.err(`Bloque desconocido "${prefix}.${sig.replace(/\|/g, '_')}"`, line);
+    }
+    // función personalizada
+    const fn = this.matchFunc(segs, line);
+    if (fn) return fn;
+    if (prefix === 'list' || prefix === 'lis') return { k: 'list', name: single, line };
+    if (single !== null && !prefix) return { k: 'word', s: single, line };
+    if (prefix === 'fun' || prefix === 'func' || prefix === 'function') this.err('Función no definida', line);
+    this.err(`No se reconoce el bloque "${segs.map(s => s.t === 'g' ? s.br + s.s + (s.br === '(' ? ')' : ']') : s.s).join('')}"`, line);
+  }
+  matchFunc(segs, line) {
+    // reconstruir etiquetas con la secuencia correcta
+    const L = [''], A = [];
+    for (const s of segs) {
+      if (s.t === 'g') {
+        const items = s.s.trim() === '' ? [] : splitTop(s.s, line);
+        items.forEach(it => { A.push({ br: s.br, s: it }); L.push(''); });
+      } else L[L.length - 1] += s.s;
+    }
+    const fn = this.funcs.get(labelKey(L));
+    if (!fn) return null;
+    return { k: 'call', fn, args: A, line };
+  }
+  // ---------- literales y shadows ----------
+  shadowPrim(slotType, value, parent) {
+    const [op, fname] = B.NUMTYPE[slotType] || B.NUMTYPE.text;
+    return this.mk(op, { shadow: true, parent, fields: { [fname]: { name: fname, value: String(value) } } });
+  }
+  menuShadow(menu, value, parent) {
+    const fld = { name: menu.field, value };
+    if (menu.broadcast) { fld.id = this.broadcastId(value); fld.variableType = 'broadcast_msg'; }
+    return this.mk(menu.op, { shadow: true, parent, fields: { [menu.field]: fld } });
+  }
+  menuValue(menu, raw, quoted) {
+    if (quoted) return raw;
+    const k = norm(raw);
+    if (menu.vals && Object.prototype.hasOwnProperty.call(menu.vals, k)) return menu.vals[k];
+    return raw;
+  }
+  // devuelve {block, shadow} para un slot de entrada
+  input(slot, arg, parent, line) {
+    const type = slot.type;
+    if (type === 'bool') {
+      let node = this.argNode(arg, line);
+      if (node.k === 'empty') return null;
+      const bid = this.expr(node, 'bool', parent);
+      return { name: slot.name, block: bid, shadow: null };
+    }
+    if (type.startsWith('@')) return this.menuInput(slot, B.MENUS[type.slice(1)], arg, parent, line);
+    let node = this.argNode(arg, line);
+    const lit = this.literal(node, type);
+    if (lit !== undefined) { const sh = this.shadowPrim(type, lit, parent); return { name: slot.name, block: sh.id, shadow: sh.id }; }
+    const bid = this.expr(node, type, parent);
+    const sh = this.shadowPrim(type, '', parent);
+    return { name: slot.name, block: bid, shadow: sh.id };
+  }
+  argNode(arg, line) {
+    if (arg.br === '[') { const v = unquote(arg.s); return { k: 'str', s: v, line, bare: true }; }
+    return arg.node || (arg.node = this.resolveDeep(parseExpr(arg.s, line)));
+  }
+  resolveDeep(n) { return n; }
+  literal(node, slotType) {
+    node = this.resolve(node);
+    switch (node.k) {
+      case 'num': return node.raw;
+      case 'str': return node.s;
+      case 'bool': return String(node.v);
+      case 'color': return node.raw;
+      case 'empty': return '';
+      case 'word': this.err(`"${node.s}" no es un valor; usa comillas para texto o var./arg. para variables`, node.line);
+    }
+    return undefined;
+  }
+  menuInput(slot, menu, arg, parent, line) {
+    let node;
+    if (arg.br === '[') node = { k: 'str', s: unquote(arg.s), quoted: /^["']/.test(arg.s.trim()), line };
+    else {
+      node = this.resolve(this.argNode(arg, line));
+      if (node.k === 'word') node = { k: 'str', s: node.s, quoted: false, line };
+      else if (node.k === 'str') node.quoted = true;
+    }
+    if (['str', 'num', 'empty', 'bool'].includes(node.k)) {
+      let v = node.k === 'str' ? node.s : node.k === 'num' ? node.raw : node.k === 'bool' ? String(node.v) : '';
+      v = this.menuValue(menu, v, node.k === 'str' && node.quoted);
+      const sh = this.menuShadow(menu, v, parent);
+      return { name: slot.name, block: sh.id, shadow: sh.id };
+    }
+    const bid = this.expr(node, 'text', parent);
+    const sh = this.menuShadow(menu, menu.broadcast ? 'message1' : menu.def, parent);
+    return { name: slot.name, block: bid, shadow: sh.id };
+  }
+  // crea un bloque para una expresión no literal; devuelve su id
+  expr(node, slotType, parent) {
+    node = this.resolve(node);
+    switch (node.k) {
+      case 'block': return this.block(node, parent).id;
+      case 'bin': return this.binop(node, parent);
+      case 'not': {
+        const b = this.mk('operator_not', { parent });
+        const inp = this.boolIn('OPERAND', node.e, b.id); if (inp) b.inputs.OPERAND = inp;
+        return b.id;
+      }
+      case 'var': { const id = this.varRef(node.name, 'var', node.line); return this.mk('data_variable', { parent, fields: { VARIABLE: { name: 'VARIABLE', value: node.name, id, variableType: '' } } }).id; }
+      case 'list': { const id = this.varRef(node.name, 'list', node.line); return this.mk('data_listcontents', { parent, fields: { LIST: { name: 'LIST', value: node.name, id, variableType: 'list' } } }).id; }
+      case 'arg': {
+        if (!this.curDef) this.err(`"arg.${node.name}" fuera de una función`, node.line);
+        const p = this.curDef.params.find(q => q.name === node.name);
+        if (!p) this.err(`La función no tiene el parámetro "${node.name}"`, node.line);
+        return this.mk(p.bool ? 'argument_reporter_boolean' : 'argument_reporter_string_number', { parent, fields: { VALUE: { name: 'VALUE', value: node.name } } }).id;
+      }
+      case 'bool': { // true/false como condición
+        const b = this.mk('operator_equals', { parent });
+        const a = this.shadowPrim('text', '1', b.id), c = this.shadowPrim('text', node.v ? '1' : '0', b.id);
+        b.inputs.OPERAND1 = { name: 'OPERAND1', block: a.id, shadow: a.id }; b.inputs.OPERAND2 = { name: 'OPERAND2', block: c.id, shadow: c.id };
+        return b.id;
+      }
+      case 'call': this.err(`"${node.fn.labels.join(' ')}" es una función de tipo comando; no devuelve valor`, node.line);
+      case 'raw': return this.rawBlock(node, parent).id;
+      case 'num': case 'str': case 'color': case 'empty':
+        this.err('Se esperaba una condición (booleano), no un valor literal', node.line);
+      case 'word': this.err(`"${node.s}" no es válido aquí`, node.line);
+    }
+    this.err('Expresión no soportada', node.line);
+  }
+  boolIn(name, node, parent) {
+    node = this.resolve(node);
+    if (node.k === 'empty') return null;
+    const id = this.expr(node, 'bool', parent);
+    return { name, block: id, shadow: null };
+  }
+  valIn(name, node, parent, type) {
+    node = this.resolve(node);
+    const lit = this.literal(node, type);
+    if (lit !== undefined) { const sh = this.shadowPrim(type, lit, parent); return { name, block: sh.id, shadow: sh.id }; }
+    const bid = this.expr(node, type, parent);
+    const sh = this.shadowPrim(type, '', parent);
+    return { name, block: bid, shadow: sh.id };
+  }
+  binop(node, parent) {
+    let op = node.op, l = node.l, r = node.r;
+    let wrapNot = null;
+    if (op === '!=') { op = '=='; wrapNot = 1; }
+    if (op === '<=') { op = '>'; wrapNot = 1; }
+    if (op === '>=') { op = '<'; wrapNot = 1; }
+    let outer = null;
+    if (wrapNot) outer = this.mk('operator_not', { parent });
+    const [opcode, a, b2] = B.BINOPS[op];
+    const blk = this.mk(opcode, { parent: outer ? outer.id : parent });
+    const t = B.OPSLOT[opcode];
+    if (t === 'bool') {
+      const i1 = this.boolIn(a, l, blk.id), i2 = this.boolIn(b2, r, blk.id);
+      if (i1) blk.inputs[a] = i1; if (i2) blk.inputs[b2] = i2;
+    } else {
+      blk.inputs[a] = this.valIn(a, l, blk.id, t); blk.inputs[b2] = this.valIn(b2, r, blk.id, t);
+    }
+    if (outer) { outer.inputs.OPERAND = { name: 'OPERAND', block: blk.id, shadow: null }; return outer.id; }
+    return blk.id;
+  }
+  rawBlock(node, parent) {
+    // raw.opcode(IN=expr, FIELD:"valor")
+    const segs = node.segs;
+    const op = segs[0] && segs[0].t === 'w' ? segs[0].s : null;
+    if (!op) this.err('raw requiere un opcode: raw.opcode(...)', node.line);
+    const b = this.mk(op, { parent });
+    const g = segs[1];
+    if (g) for (const part of splitTop(g.s, node.line)) {
+      if (!part.trim()) continue;
+      let m = /^\s*([A-Za-z0-9_]+)\s*:\s*([\s\S]+)$/.exec(part);
+      if (m) { b.fields[m[1]] = { name: m[1], value: unquote(m[2]) }; continue; }
+      m = /^\s*([A-Za-z0-9_]+)\s*=\s*([\s\S]+)$/.exec(part);
+      if (!m) this.err(`Argumento raw inválido "${part.trim()}"`, node.line);
+      b.inputs[m[1]] = this.valIn(m[1], parseExpr(m[2], node.line), b.id, 'text');
+    }
+    return b;
+  }
+  // ---------- bloques integrados ----------
+  block(node, parent) {
+    const d = node.def, line = node.line;
+    const b = this.mk(d.op, { parent });
+    d.slots.forEach((sl, i) => {
+      const arg = node.args[i];
+      if (sl.type.startsWith('$') || sl.type === 'var' || sl.type === 'list' || sl.type === 'message' || sl.type === 'free') {
+        const raw = arg.br === '[' ? bracketValue(arg.s) : (() => { const n = parseExpr(arg.s, line); return n.k === 'str' ? n.s : arg.s.trim(); })();
+        this.field(b, sl, raw, line);
+      } else {
+        const inp = this.input(sl, arg, b.id, line);
+        if (inp) b.inputs[sl.name] = inp;
+      }
+    });
+    if (d.op === 'control_stop') b.mutation = { tagName: 'mutation', children: [], hasnext: b.fields.STOP_OPTION.value === 'other scripts in sprite' ? 'true' : 'false' };
+    return b;
+  }
+  field(b, sl, raw, line) {
+    const t = sl.type;
+    if (t.startsWith('$')) {
+      const map = B.ENUMS[t.slice(1)];
+      const k = norm(raw);
+      if (!Object.prototype.hasOwnProperty.call(map, k)) {
+        if (t === '$prop') { b.fields[sl.name] = { name: sl.name, value: raw }; return; }
+        this.err(`Valor "${raw}" inválido; opciones: ${Object.keys(B.ENUM_CANON[t.slice(1)] ? Object.values(B.ENUM_CANON[t.slice(1)]) : []).slice(0, 12).join(', ')}`, line);
+      }
+      b.fields[sl.name] = { name: sl.name, value: map[k] };
+    } else if (t === 'var') b.fields[sl.name] = { name: sl.name, value: raw, id: this.varRef(raw, 'var', line), variableType: '' };
+    else if (t === 'list') b.fields[sl.name] = { name: sl.name, value: raw, id: this.varRef(raw, 'list', line), variableType: 'list' };
+    else if (t === 'message') b.fields[sl.name] = { name: sl.name, value: raw, id: this.broadcastId(raw), variableType: 'broadcast_msg' };
+    else b.fields[sl.name] = { name: sl.name, value: raw };
+  }
+  // ---------- sentencias ----------
+  kindOf(st) {
+    // devuelve {kind, def|node}
+    const h = st.h;
+    if (h.kind === 'if') return { kind: 'c', special: st.elseBody ? 'control_if_else' : 'control_if' };
+    if (h.kind === 'repeat_until') return { kind: 'c', special: 'control_repeat_until' };
+    if (h.kind === 'wait_until') return { kind: 'stack', special: 'control_wait_until' };
+    if (h.kind === 'def') return { kind: 'def' };
+    const node = this.resolve(h.expr);
+    st.node = node;
+    if (node.k === 'block') return { kind: node.def.kind, node };
+    if (node.k === 'call') return { kind: 'stack', node };
+    if (node.k === 'raw') return { kind: 'stack', node };
+    return { kind: 'reporter', node };
+  }
+  stmtChain(stmts, parent, opts = {}) {
+    let first = null, prev = null, capped = false;
+    for (const st of stmts) {
+      try {
+        if (capped) this.err('No se puede colocar nada después de un bloque que cierra el script (forever / stop / delete_this_clone)', st.line);
+        const k = this.kindOf(st);
+        if (k.kind === 'hat' || k.kind === 'def') this.err('Un bloque de evento/def solo puede estar al inicio de un script (columna 0)', st.line);
+        if (k.kind === 'reporter' || k.kind === 'bool') this.err('Un reportero no puede ir como sentencia dentro de un script', st.line);
+        const blk = this.stmt(st, k, prev ? prev.id : parent, prev);
+        if (!first) first = blk;
+        if (prev) prev.next = blk.id;
+        prev = blk;
+        if (blk._cap) capped = true;
+      } catch (e) { if (e instanceof SrthError) this.errors.push({ line: e.line, msg: e.message }); else throw e; }
+    }
+    return first;
+  }
+  stmt(st, k, parent) {
+    let b;
+    const line = st.line;
+    if (k.special) {
+      b = this.mk(k.special, { parent });
+      const cond = st.h.cond;
+      if (k.special === 'control_if' || k.special === 'control_if_else' || k.special === 'control_repeat_until' || k.special === 'control_wait_until') {
+        const inp = this.boolIn('CONDITION', cond, b.id);
+        if (inp) b.inputs.CONDITION = inp;
+      }
+      if (k.kind === 'c') {
+        const f = this.stmtChain(st.body, b.id);
+        if (f) b.inputs.SUBSTACK = { name: 'SUBSTACK', block: f.id, shadow: null };
+        if (k.special === 'control_if_else') {
+          const f2 = this.stmtChain(st.elseBody, b.id);
+          if (f2) b.inputs.SUBSTACK2 = { name: 'SUBSTACK2', block: f2.id, shadow: null };
+        }
+      } else if (st.body.length) this.err('Este bloque no admite cuerpo', line);
+      return b;
+    }
+    const node = k.node;
+    if (node.k === 'call') { b = this.call(node, parent); if (st.body.length) this.err('Una llamada a función no admite cuerpo', line); return b; }
+    if (node.k === 'raw') { b = this.rawBlock(node, parent); return b; }
+    const d = node.def;
+    b = this.block(node, parent);
+    if (d.kind === 'c' || d.kind === 'ccap') {
+      const f = this.stmtChain(st.body, b.id);
+      if (f) b.inputs.SUBSTACK = { name: 'SUBSTACK', block: f.id, shadow: null };
+    } else if (st.body.length) this.err(`"${d.pat.split(/[(\[]/)[0]}" no admite un cuerpo indentado`, line);
+    if (d.kind === 'ccap' || d.kind === 'cap') {
+      if (!(d.op === 'control_stop' && b.fields.STOP_OPTION.value === 'other scripts in sprite')) b._cap = true;
+    }
+    return b;
+  }
+  call(node, parent) {
+    const fn = node.fn;
+    if (node.args.length !== fn.params.length) this.err(`La función espera ${fn.params.length} argumento(s) y recibió ${node.args.length}`, node.line);
+    const b = this.mk('procedures_call', { parent, mutation: { tagName: 'mutation', children: [], proccode: fn.proccode, argumentids: JSON.stringify(fn.argIds), warp: String(!!fn.warp) } });
+    fn.params.forEach((p, i) => {
+      const arg = node.args[i];
+      const slot = { name: fn.argIds[i], type: p.bool ? 'bool' : 'text' };
+      const inp = this.input(slot, arg, b.id, node.line);
+      if (inp) b.inputs[fn.argIds[i]] = inp;
+    });
+    return b;
+  }
+  // ---------- script ----------
+  compileProgram(src) {
+    let ast;
+    try { ast = parse(src); } catch (e) { if (e instanceof SrthError) { this.errors.push({ line: e.line, msg: e.message }); return this.result(); } throw e; }
+    // pre-registro de funciones
+    for (const st of ast.items) {
+      if (st.h.kind !== 'def') continue;
+      try {
+        const head = st.h.head;
+        let proccode = proccodeFromLabels(head.labels, head.params);
+        const warp = st.decor.some(d => d.name === 'warp');
+        const pd = st.decor.find(d => d.name === 'proc');
+        if (pd) proccode = unquote(pd.arg || '""');
+        const fn = { labels: head.labels, params: head.params, proccode, warp, argIds: head.params.map(() => this.id()), line: st.line };
+        const key = labelKey(head.labels);
+        if (this.funcs.has(key)) this.err(`Función duplicada "${head.labels.join(' ')}"`, st.line);
+        this.funcs.set(key, fn);
+        st.fn = fn;
+      } catch (e) { if (e instanceof SrthError) this.errors.push({ line: e.line, msg: e.message }); else throw e; }
+    }
+    const tops = [];
+    let loose = null; // pila suelta en curso
+    for (const st of ast.withBlanks) {
+      if (st.blank) { loose = null; continue; }
+      try {
+        const k = this.kindOf(st);
+        if (k.kind === 'def') {
+          loose = null;
+          if (!st.fn) continue;
+          tops.push(this.defScript(st));
+        } else if (k.kind === 'hat') {
+          loose = null;
+          const hb = this.block(k.node, null);
+          hb.topLevel = true; hb._st = st;
+          const f = this.stmtChain(st.body, hb.id);
+          if (f) hb.next = f.id;
+          tops.push(hb);
+        } else if (k.kind === 'reporter' || k.kind === 'bool') {
+          loose = null;
+          const bid = this.expr(k.node, 'text', null);
+          const b = this.blocks[bid]; b.topLevel = true; b._st = st; tops.push(b);
+        } else {
+          // sentencia suelta: forma una pila con las siguientes sin línea en blanco
+          if (loose) { // continuar pila
+            const blk = this.stmt(st, k, loose.last.id);
+            if (loose.last._cap) this.err('No se puede colocar nada después de un bloque que cierra el script', st.line);
+            loose.last.next = blk.id; loose.last = blk;
+          } else {
+            const blk = this.stmt(st, k, null);
+            blk.topLevel = true; blk._st = st; tops.push(blk);
+            loose = { last: blk };
+          }
+        }
+      } catch (e) { if (e instanceof SrthError) this.errors.push({ line: e.line, msg: e.message }); else throw e; }
+    }
+    return this.finish(tops);
+  }
+  defScript(st) {
+    const fn = st.fn;
+    const protoMut = { tagName: 'mutation', children: [], proccode: fn.proccode, argumentids: JSON.stringify(fn.argIds), argumentnames: JSON.stringify(fn.params.map(p => p.name)),
+      argumentdefaults: JSON.stringify(fn.params.map(p => p.def !== null && p.def !== undefined ? p.def : (p.bool ? 'false' : ''))), warp: String(!!fn.warp) };
+    const def = this.mk('procedures_definition', { topLevel: true });
+    const proto = this.mk('procedures_prototype', { shadow: true, parent: def.id, mutation: protoMut });
+    fn.params.forEach((p, i) => {
+      const r = this.mk(p.bool ? 'argument_reporter_boolean' : 'argument_reporter_string_number', { shadow: true, parent: proto.id, fields: { VALUE: { name: 'VALUE', value: p.name } } });
+      proto.inputs[fn.argIds[i]] = { name: fn.argIds[i], block: r.id, shadow: r.id };
+    });
+    def.inputs.custom_block = { name: 'custom_block', block: proto.id, shadow: proto.id };
+    def._st = st;
+    const names = [];
+    if (fn.labels.length && /^[A-Za-z_][A-Za-z0-9_]*$/.test(fn.labels[0])) names.push(fn.labels[0]);
+    this.curDef = { params: fn.params, names };
+    const f = this.stmtChain(st.body, def.id);
+    this.curDef = null;
+    if (f) def.next = f.id;
+    return def;
+  }
+  finish(tops) {
+    const count = id => { let n = 0; let c = id; const seen = new Set(); const walk = b => { if (!b || seen.has(b.id)) return; seen.add(b.id); n++; if (!b.shadow) for (const i of Object.values(b.inputs)) if (i.block && !this.blocks[i.block].shadow) walk(this.blocks[i.block]); if (b.next) walk(this.blocks[b.next]); }; walk(this.blocks[id]); return n; };
+    layout(tops, t => 50 + count(t.id) * 38);
+    for (const b of Object.values(this.blocks)) { delete b._cap; delete b._st; }
+    return this.result();
+  }
+  result() { return { blocks: this.blocks, errors: this.errors, warnings: this.warnings, declared: this.declared, funcs: [...this.funcs.values()] }; }
+}
+
+/**
+ * opts: { name, isStage, vars:{name:{id}}, lists, globalVars, globalLists, broadcasts:{name:id}, idFor(target,scope,name,type), autoDeclare }
+ */
+function compileTarget(src, opts) {
+  const c = new Compiler(Object.assign({ vars: {}, lists: {}, globalVars: {}, globalLists: {}, broadcasts: {}, autoDeclare: true,
+    idFor: (t, s, n, ty) => 'v_' + require('crypto').createHash('sha1').update([t, s, n, ty].join('\u0001')).digest('hex').slice(0, 16) }, opts));
+  return c.compileProgram(src);
+}
+
+module.exports = { compileTarget, proccodeFromLabels, labelsOfProccode, labelKey, unquote };

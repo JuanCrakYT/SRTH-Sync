@@ -1,0 +1,12 @@
+{
+  "name": "scratch-conversor",
+  "version": "1.0.0",
+  "description": "Lenguaje .srth para Scratch 3: compilador, decompilador, servidor local, addon y extensión de VS Code",
+  "bin": { "scratch": "src/cli.js" },
+  "scripts": {
+    "sync": "node tools/sync-extension.js",
+    "test": "node tests/language.js && node tests/full-roundtrip.js \"$SB3\" && node tests/vm-live.js \"$SB3\" && node tests/integration.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

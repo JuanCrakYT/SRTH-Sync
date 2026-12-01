@@ -1,0 +1,21 @@
+{
+  "name": "Block count",
+  "description": "Shows the total number of blocks in a project in the editor menu bar.",
+  "tags": ["editor", "editorMenuBar"],
+  "relatedAddons": ["project-info"],
+  "credits": [
+    {
+      "name": "TheColaber",
+      "link": "https://scratch.mit.edu/users/TheColaber/"
+    }
+  ],
+  "dynamicEnable": true,
+  "dynamicDisable": true,
+  "userscripts": [
+    {
+      "url": "blockcount.js",
+      "matches": ["projects"]
+    }
+  ],
+  "versionAdded": "1.23.0"
+}

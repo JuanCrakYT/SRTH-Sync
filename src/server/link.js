@@ -14,6 +14,8 @@ class LinkServer extends EventEmitter {
     this.pending = new Map();
     this.seq = 1;
     this.http = null;
+    // provider: { code(): Promise<targets|{targets}>, full(): Promise<Buffer sb3> } -> atiende "Pull from VS Code" pedido por el navegador
+    this.provider = opts.provider || null;
   }
   async start() {
     this.http = await createWsServer({ port: this.port, allowedOrigins: this.allowedOrigins, onConnection: c => this.onConn(c) });
@@ -39,10 +41,31 @@ class LinkServer extends EventEmitter {
       if (m.type === 'hello') { c.state.info = m; this.emit('hello', m, c); return; }
       if (m.binary) { c.state.expectBinary = m; return; }
       if (m.type === 'changed') { this.emit('changed', m); return; }
+      if (m.type === 'pull') { this.onPull(c, m); return; }
       if (m.id && this.pending.has(m.id)) { this.settle(m.id, m); return; }
       this.emit('message', m, c);
     });
     this.emit('connection', c);
+  }
+  async onPull(c, m) {
+    const mode = m.mode === 'full' ? 'full' : 'code';
+    const send = o => { try { c.send(JSON.stringify(o)); } catch {} };
+    if (!this.provider) return send({ type: 'pullResult', cid: m.cid, ok: false, mode, error: 'VS Code no tiene un proyecto abierto para enviar' });
+    try {
+      this.emit('pull', mode);
+      if (mode === 'full') {
+        const sb3 = await this.provider.full();
+        send({ type: 'pullResult', cid: m.cid, ok: true, mode, binary: true, size: sb3.length });
+        c.send(sb3);
+      } else {
+        const r = await this.provider.code();
+        const targets = Array.isArray(r) ? r : r.targets;
+        send({ type: 'pullResult', cid: m.cid, ok: true, mode, targets, warnings: (r && r.warnings) || [] });
+      }
+    } catch (e) {
+      const det = e.details ? e.details.slice(0, 5).map(x => `${x.file}:${x.line}: ${x.msg}`).join('\n') : null;
+      send({ type: 'pullResult', cid: m.cid, ok: false, mode, error: det ? 'Errores de sintaxis en VS Code:\n' + det : String(e.message || e) });
+    }
   }
   settle(id, v) {
     const p = this.pending.get(id); if (!p) return;

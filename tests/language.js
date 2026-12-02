@@ -15,10 +15,10 @@ const ok = (name, src, expectOps) => {
   const ops = Object.values(r.blocks).map(b => b.opcode);
   for (const o of expectOps || []) assert(ops.includes(o), `${name}: falta ${o}`);
   // ida y vuelta texto -> bloques -> texto -> bloques
-  const t2 = decompile(r.blocks, {}).text;
+  const t2 = decompile(r.blocks, { comments: r.comments }).text;
   const r2 = comp(t2);
   assert.deepStrictEqual(r2.errors, [], `${name} (re-compilado): ${JSON.stringify(r2.errors)}\n${t2}`);
-  assert.deepStrictEqual(canonical(r.blocks), canonical(r2.blocks), `${name}: canónico distinto\n${t2}`);
+  assert.deepStrictEqual(canonical(r.blocks, r.comments), canonical(r2.blocks, r2.comments), `${name}: canónico distinto\n${t2}`);
   n++;
 };
 const bad = (name, src, re) => {
@@ -259,6 +259,25 @@ when_green_flag_clicked  // otro
     say("# no es comentario")  # sí
     set["mi variable"]to("a // b")
 `);
+
+ok('comentarios2', `# suelto arriba
+when_green_flag_clicked  # cabecera\\nsegunda línea
+    switch_costume_to("none")  # cambiar a none\\n- evita verse
+    # nota dentro
+    # de dos líneas
+    if true:  # cond
+        move(10)steps
+    else:
+        move(-10)steps
+    forever:
+        wait(1)seconds  # espera
+`, ['procedures_call']);
+{
+  const r = comp('when_green_flag_clicked\n    # hola\\nmundo\n    move(1)steps  # m');
+  const cs = Object.values(r.comments);
+  assert(cs.some(c => c.text === 'hola\nmundo') && cs.some(c => c.text === 'm'), 'comentarios: textos');
+  assert(Object.values(r.blocks).some(b => b.opcode === 'procedures_call' && b.mutation.proccode === 'note'), 'note');
+}
 
 // errores
 bad('cap-forever', `when_green_flag_clicked\n    forever\n        pass\n    say("x")\n`.replace('forever\n        pass', 'forever:\n        say("a")'), /cierra el script/);

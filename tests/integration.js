@@ -21,7 +21,8 @@ const PORT = 18900;
   const cmds = {}, msgs = [], saveHandlers = [], diagStore = new Map();
   const vscode = {
     workspace: { workspaceFolders: [{ uri: { fsPath: dir } }], getConfiguration: () => ({ get: k => ({ port: PORT, autoStart: true, autoPush: true, allowedOrigins: ['https://scratch.mit.edu'] })[k] }),
-      onDidSaveTextDocument: f => { saveHandlers.push(f); return { dispose() {} }; }, onDidOpenTextDocument: () => ({}), onDidChangeTextDocument: () => ({}), onDidChangeWorkspaceFolders: () => ({}), textDocuments: [] },
+      onDidSaveTextDocument: f => { saveHandlers.push(f); return { dispose() {} }; }, onDidOpenTextDocument: () => ({}), onDidChangeTextDocument: () => ({}), onDidChangeWorkspaceFolders: () => ({}), textDocuments: [],
+      createFileSystemWatcher: () => ({ onDidCreate: () => ({}), onDidChange: () => ({}), onDidDelete: () => ({}), dispose() {} }) },
     window: { createOutputChannel: () => ({ appendLine: m => process.env.V && console.log('   [ext]', m), dispose() {} }), createStatusBarItem: () => ({ show() {}, dispose() {} }),
       showInformationMessage: async m => { msgs.push(['info', m]); }, showErrorMessage: async m => { msgs.push(['error', m]); },
       showWarningMessage: async (m, ...a) => { msgs.push(['warn', m]); return a.find(x => typeof x === 'string'); }, setStatusBarMessage() {} },
@@ -49,7 +50,8 @@ const PORT = 18900;
     for (const t of vm.runtime.targets) for (const a of [...t.sprite.costumes_, ...t.sprite.sounds]) {
       const name = a.md5 || `${a.assetId}.${a.dataFormat}`; a.asset = { assetId: a.assetId, dataFormat: a.dataFormat, data: zip.get(name) }; } }
   vm.start();
-  global.document = { title: 'Scratch', createElement: () => ({ style: {}, append() {}, addEventListener() {}, appendChild() {} }) };
+  const toasts = [];
+  global.document = { title: 'Scratch', body: { appendChild: e => toasts.push(e.textContent) }, createElement: () => ({ style: {}, append() {}, addEventListener() {}, appendChild() {}, remove() {} }) };
   const addon = { tab: { editorMode: 'editor', traps: { vm }, waitForElement: () => new Promise(() => {}), displayNoneWhileDisabled() {} },
     settings: { get: k => ({ port: PORT, autoconnect: true })[k], addEventListener() {} }, self: { disabled: false, addEventListener() {} } };
   const mod = await import(path.join(tmp, 'userscript.mjs'));
@@ -79,14 +81,14 @@ const PORT = 18900;
   chk(Object.keys(sprite().blocks._blocks).length > 5 && !Object.values(sprite().blocks._blocks).some(b => b.opcode === 'motion_xx'), 'el navegador conserva el código anterior');
 
   console.log('3) variable nueva usada sin declarar -> se declara sola en data.json');
-  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), 'when_green_flag_clicked\n    set[vidas]to(3)\n');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), '# mi comentario\nwhen_green_flag_clicked\n    set[vidas]to(3)  # vidas\n');
   saveHandlers.forEach(h => h(doc('Sprite1/code.srth')));
   await sleep(1000);
   chk(JSON.parse(fs.readFileSync(path.join(dir, 'Sprite1/data.json'))).variables.vidas === 0, 'data.json ahora declara "vidas"');
   chk(!!Object.values(sprite().variables).find(v => v.name === 'vidas'), 'variable "vidas" existe en el VM');
 
   console.log('4) Pull: cambios del navegador vuelven a los archivos (y se conservan comentarios)');
-  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), '# mi comentario\nwhen_green_flag_clicked\n    set[vidas]to(3)\n');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), '# mi comentario\nwhen_green_flag_clicked\n    set[vidas]to(3)  # vidas\n');
   sprite().setXY(120, 55);
   await cmds['srth.pull']();
   const dj = JSON.parse(fs.readFileSync(path.join(dir, 'Sprite1/data.json')));
@@ -99,6 +101,31 @@ const PORT = 18900;
   await cmds['srth.greenFlag'](); await sleep(500);
   chk(sprite().y === 77, `greenFlag remoto ejecutó el script (y=${sprite().y})`);
   await cmds['srth.stopAll']();
+
+  console.log('7) Comentarios: línea final -> comentario del bloque; línea propia -> bloque note');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), '# suelto\nwhen_green_flag_clicked\n    switch_costume_to("costume2")  # cambia a costume2\\n- varias líneas\n    # nota propia\n    set_y_to(5)\n');
+  saveHandlers.forEach(h => h(doc('Sprite1/code.srth'))); await sleep(1000);
+  { const bl = Object.values(sprite().blocks._blocks), cm = Object.values(sprite().comments);
+    const sw = bl.find(b => b.opcode === 'looks_switchcostumeto'), note = bl.find(b => b.opcode === 'procedures_call' && b.mutation.proccode === 'note');
+    chk(sw && sw.comment && sprite().comments[sw.comment].text === 'cambia a costume2\n- varias líneas', 'comentario de bloque con saltos de línea');
+    chk(note && note.comment && sprite().comments[note.comment].text === 'nota propia', 'bloque "note" con su comentario');
+    chk(cm.some(c => !c.blockId && c.text === 'suelto'), 'comentario suelto sin bloque');
+    chk(!bl.some(b => b.opcode === 'procedures_definition' && b.mutation && b.mutation.proccode === 'note'), '"note" no está definido (no hace nada)'); }
+
+  console.log('8) Pull from VS Code iniciado desde el navegador');
+  fs.writeFileSync(path.join(dir, 'Sprite1/code.srth'), 'when_green_flag_clicked  # versión de VS Code\n    set_y_to(33)\n');
+  { const s = sprite(); for (const id of s.blocks.getScripts().slice()) s.blocks.deleteBlock(id); }
+  await globalThis.__srthSyncPull('code'); await sleep(300);
+  { const bl = Object.values(sprite().blocks._blocks), hat = bl.find(b => b.opcode === 'event_whenflagclicked');
+    chk(bl.some(b => b.opcode === 'motion_sety'), 'Pull (código): los bloques de VS Code llegan al navegador');
+    chk(hat && hat.comment && sprite().comments[hat.comment].text === 'versión de VS Code', 'Pull (código): el comentario también');
+    chk(toasts.some(t => /pulledCode/.test(t)), 'el addon avisa con un toast'); }
+  fs.writeFileSync(path.join(dir, 'Sprite1/costume3.svg'), fs.readFileSync(path.join(dir, 'Sprite1/costume1.svg')));
+  await globalThis.__srthSyncPull('full'); await sleep(500);
+  chk(sprite().sprite.costumes_.length === 3, `Pull (completo): el disfraz nuevo se detectó solo en la carpeta (${sprite().sprite.costumes_.length} disfraces)`);
+  chk(!/costumes/.test(fs.readFileSync(path.join(dir, 'Sprite1/data.json'), 'utf8')), 'data.json no guarda costumes');
+  // hidratar de nuevo para poder exportar
+  chk(toasts.some(t => /pulledFull/.test(t)), 'toast de proyecto completo');
 
   console.log('6) Exportar .sb3 desde la carpeta');
   chk(!!core.packFolder(core.readFolder(dir)).sb3.length, 'packFolder OK tras todos los cambios');

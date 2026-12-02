@@ -58,7 +58,12 @@ async function main(argv) {
     case 'serve': {
       if (!pos[0]) die('falta la carpeta del proyecto');
       const { LinkServer } = require('./server/link');
-      const srv = new LinkServer({ port: Number(flags.port) || 8765 });
+      const { buildApplyPayload } = require('./core/livepayload');
+      const srv = new LinkServer({ port: Number(flags.port) || 8765, provider: {
+        code: async () => buildApplyPayload(readFolder(pos[0])),
+        full: async () => core.packFolder(readFolder(pos[0])).sb3,
+      } });
+      srv.on('pull', m => console.log(`← el navegador pidió Pull (${m})`));
       const port = await srv.start();
       console.log(`Servidor en ws://127.0.0.1:${port}  (Ctrl+C para salir)`);
       const push = async only => {

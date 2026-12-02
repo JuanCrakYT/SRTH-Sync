@@ -54,6 +54,9 @@ export function applyTargets(vm, targets) {
     for (const id of Object.keys(bl._blocks)) delete bl._blocks[id];
     bl._scripts = [];
     for (const b of Object.values(blocks)) bl.createBlock(b);
+    // comentarios: se recrean junto con los bloques (los de bloque se enlazan con block.comment)
+    for (const id of Object.keys(target.comments || {})) delete target.comments[id];
+    for (const c of Object.values(p.comments || {})) target.createComment(c.id, c.blockId, c.text, c.x, c.y, c.width, c.height, c.minimized);
     if (bl.updateTargetSpecificBlocks) bl.updateTargetSpecificBlocks(target.isStage);
     bl.resetCache();
     applied.push(p.name);

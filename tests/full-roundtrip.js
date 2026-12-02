@@ -21,7 +21,7 @@ chk(a.targets.length === b.targets.length, 'número de targets');
 for (const ta of a.targets) {
   const tb = b.targets.find(t => t.name === ta.name);
   chk(tb, 'falta target ' + ta.name); if (!tb) continue;
-  const ca = core.canonical(core.sb3.expandBlocks(ta.blocks)), cb = core.canonical(core.sb3.expandBlocks(tb.blocks));
+  const ca = core.canonical(core.sb3.expandBlocks(ta.blocks), ta.comments), cb = core.canonical(core.sb3.expandBlocks(tb.blocks), tb.comments);
   chk(JSON.stringify(ca) === JSON.stringify(cb), `código de ${ta.name}`);
   const vs = o => JSON.stringify(Object.values(o).sort((x, y) => String(x[0]).localeCompare(String(y[0]))));
   chk(vs(ta.variables) === vs(tb.variables), `variables de ${ta.name}`);

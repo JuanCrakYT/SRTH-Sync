@@ -4,7 +4,15 @@
   "srth-sync/@info-needsVsCode": "Instala la extensión \"Scratch SRTH\" de VS Code y ejecuta \"Scratch: Start Server\". Este addon solo se conecta a 127.0.0.1 (tu propio equipo).",
   "srth-sync/@settings-name-port": "Puerto del servidor",
   "srth-sync/@settings-name-autoconnect": "Conectar automáticamente",
-  "srth-sync/connected": "Conectado a VS Code (puerto {port}). Clic para desconectar.",
+  "srth-sync/connected": "Conectado a VS Code (puerto {port}). Clic para abrir el menú (pull / desconectar).",
   "srth-sync/connecting": "Conectando con VS Code...",
-  "srth-sync/disconnected": "Sin conexión con VS Code. Clic para conectar."
+  "srth-sync/disconnected": "Sin conexión con VS Code. Clic para conectar.",
+  "srth-sync/pullTimeout": "VS Code no respondió a tiempo.",
+  "srth-sync/pulledCode": "Traído desde VS Code ({count} objeto/s actualizados).",
+  "srth-sync/pulledFull": "Proyecto completo recargado desde VS Code.",
+  "srth-sync/pullFailed": "Falló el Pull from VS Code: {error}",
+  "srth-sync/menuPullCode": "Pull del código desde VS Code",
+  "srth-sync/menuPullFull": "Pull del proyecto completo desde VS Code (recarga)",
+  "srth-sync/menuDisconnect": "Desconectar",
+  "srth-sync/confirmPullFull": "Esto reemplaza todo el proyecto del editor por el de VS Code (disfraces, sonidos y código). ¿Continuar?"
 }

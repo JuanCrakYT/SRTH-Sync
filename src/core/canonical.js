@@ -1,11 +1,13 @@
 'use strict';
 // Forma canónica (sin ids/posiciones) de un conjunto de bloques expandidos, para comparar.
-function canonical(blocks) {
+function canonical(blocks, comments) {
+  comments = comments || {};
   const get = id => blocks[id];
   const val = id => {
     const b = get(id);
     if (!b) return null;
     const o = { op: b.opcode };
+    if (b.comment && comments[b.comment] && String(comments[b.comment].text).trim() !== '') o.c = String(comments[b.comment].text).trim();
     const f = {};
     for (const [k, v] of Object.entries(b.fields || {})) f[k] = String(v.value);
     if (Object.keys(f).length) o.f = f;
@@ -27,6 +29,8 @@ function canonical(blocks) {
     return single && arr.length === 1 ? arr[0] : arr;
   };
   const tops = Object.values(blocks).filter(b => !b.shadow && (b.topLevel || !b.parent));
-  return tops.map(t => JSON.stringify(chain(t.id, false))).sort();
+  const out = tops.map(t => JSON.stringify(chain(t.id, false)));
+  for (const c of Object.values(comments)) if ((!c.blockId || !blocks[c.blockId]) && String(c.text).trim() !== '') out.push(JSON.stringify({ loose: String(c.text).trim() }));
+  return out.sort();
 }
 module.exports = { canonical };

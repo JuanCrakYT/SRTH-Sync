@@ -16,7 +16,7 @@ function buildApplyPayload(files, only) {
     for (const x of res.declared.vars) variables.push({ name: x.name, id: x.id, value: 0, cloud: false });
     for (const x of res.declared.lists) lists.push({ name: x.name, id: x.id, value: [] });
     const broadcasts = Object.entries(cp.broadcasts).map(([n, id]) => ({ name: n, id }));
-    return { name, isStage: t.isStage, blocks: res.blocks, variables, lists, broadcasts, declared: res.declared };
+    return { name, isStage: t.isStage, blocks: res.blocks, comments: res.comments, variables, lists, broadcasts, declared: res.declared };
   });
   return { targets, warnings: cp.warnings };
 }

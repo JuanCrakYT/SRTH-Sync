@@ -8,23 +8,28 @@ class SrthError extends Error {
 
 const isWord = c => /[A-Za-z0-9_#.]/.test(c);
 
-function stripComment(s) {
+// Separa código y comentario. `#` = comentario sincronizado con Scratch; `//` = comentario privado (se descarta).
+function splitComment(s) {
   let q = null;
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
     if (c === '"' || c === "'") { q = c; continue; }
-    if (c === '/' && s[i + 1] === '/') return s.slice(0, i);
+    if (c === '/' && s[i + 1] === '/') return { code: s.slice(0, i), comment: null };
     if (c === '#') {
       // color literal: #abc / #aabbcc seguido de no-palabra, y NO pegado a una palabra
       const m = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![A-Za-z0-9_])/.exec(s.slice(i));
       if (m && !(i > 0 && /[A-Za-z0-9_]/.test(s[i - 1]))) continue;
       if (i > 0 && /[A-Za-z0-9_]/.test(s[i - 1])) continue; // '#' dentro de palabra: item_#_of
-      return s.slice(0, i);
+      return { code: s.slice(0, i), comment: s.slice(i + 1) };
     }
   }
-  return s;
+  return { code: s, comment: null };
 }
+const stripComment = s => splitComment(s).code;
+// \n -> salto de línea, \\ -> barra invertida (cualquier otra secuencia se deja tal cual)
+const unescapeComment = t => t.trim().replace(/\\(\\|n)/g, (m, c) => (c === 'n' ? '\n' : '\\'));
+const escapeComment = t => String(t).replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n');
 
 function readString(s, i, line) {
   const q = s[i]; let out = ''; i++;
@@ -176,10 +181,11 @@ function readLines(src) {
   const lines = [];
   src.replace(/\r\n?/g, '\n').split('\n').forEach((raw, i) => {
     const noTab = raw.replace(/^[ \t]*/, m => m.replace(/\t/g, '    '));
-    let text = stripComment(noTab);
-    const indent = /^ */.exec(text)[0].length;
-    text = text.trim();
-    lines.push({ indent, text, line: i + 1, blank: text === '' });
+    const sc = splitComment(noTab);
+    const indent = /^ */.exec(noTab)[0].length;
+    const text = sc.code.trim();
+    const comment = sc.comment !== null ? unescapeComment(sc.comment) : null;
+    lines.push({ indent, text, comment, line: i + 1, blank: text === '' && comment === null, commentOnly: text === '' && comment !== null });
   });
   return lines;
 }
@@ -250,6 +256,12 @@ function parse(src) {
   let pos = 0;
   const scripts = [];
 
+  // junta líneas de comentario consecutivas (mismo nivel) en un solo comentario
+  const takeComment = (L) => {
+    let text = L.comment;
+    while (pos < lines.length && lines[pos].commentOnly && lines[pos].indent === L.indent) { text += '\n' + lines[pos].comment; pos++; }
+    return text;
+  };
   const parseBlock = (indent, topLevel) => {
     const stmts = [];
     let pendingDecor = [];
@@ -258,8 +270,15 @@ function parse(src) {
       if (L.blank) {
         if (topLevel) { stmts.push({ blank: true }); pos++; continue; }
         const nx = nextNonBlank();
-        if (!nx || nx.indent < indent) break; // la línea en blanco pertenece al nivel exterior
+        if (!nx || (!nx.commentOnly && nx.indent < indent) || (nx.commentOnly && nx.indent < indent)) break; // la línea en blanco pertenece al nivel exterior
         pos++; continue;
+      }
+      if (L.commentOnly) {
+        if (!topLevel && L.indent < indent) break;
+        pos++;
+        const text = takeComment(L);
+        stmts.push({ line: L.line, h: { kind: 'comment' }, text, body: [], elseBody: null, decor: [] });
+        continue;
       }
       if (L.indent < indent) break;
       if (L.indent > indent) throw new SrthError('Indentación inesperada', L.line);
@@ -267,16 +286,21 @@ function parse(src) {
       const h = parseHeader(L.text, L.line);
       if (h.kind === 'decor') { pendingDecor.push(h); continue; }
       if (h.kind === 'else') throw new SrthError('"else" sin "if"', L.line);
-      const st = { line: L.line, h, body: [], elseBody: null, decor: pendingDecor }; pendingDecor = [];
+      const st = { line: L.line, h, body: [], elseBody: null, decor: pendingDecor, comment: L.comment && L.comment.trim() !== '' ? L.comment : null }; pendingDecor = [];
       if (h.kind !== 'pass') {
         // cuerpo (líneas con mayor indentación)
         const nxt = nextNonBlank();
         if (nxt && nxt.indent > indent) st.body = parseBlock(nxt.indent, false);
-        const n2 = nextNonBlank();
-        if (h.kind === 'if' && n2 && n2.indent === indent && /^else\s*:?$/.test(n2.text)) {
-          pos = lines.indexOf(n2) + 1;
-          const n3 = nextNonBlank();
-          st.elseBody = n3 && n3.indent > indent ? parseBlock(n3.indent, false) : [];
+        // ¿sigue un else? (se permiten comentarios/blancos entre medias; esos comentarios se descartan)
+        if (h.kind === 'if') {
+          let k = pos;
+          while (k < lines.length && (lines[k].blank || (lines[k].commentOnly && lines[k].indent === indent))) k++;
+          const n2 = lines[k];
+          if (n2 && n2.indent === indent && !n2.commentOnly && /^else\s*:?$/.test(n2.text)) {
+            pos = k + 1;
+            const n3 = nextNonBlank();
+            st.elseBody = n3 && n3.indent > indent ? parseBlock(n3.indent, false) : [];
+          }
         }
       }
       if (h.kind === 'pass') continue;
@@ -297,4 +321,4 @@ function parse(src) {
   return { items: top.filter(s => !s.blank), withBlanks: top };
 }
 
-module.exports = { parse, parseExpr, parseDef, SrthError, tokenize, splitTop, readString, stripComment };
+module.exports = { parse, parseExpr, parseDef, SrthError, tokenize, splitTop, readString, stripComment, splitComment, escapeComment, unescapeComment };

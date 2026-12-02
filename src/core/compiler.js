@@ -44,6 +44,8 @@ function layout(tops, sizeOf) {
   }
 }
 
+const NOTE_FN = { labels: ['note'], params: [], proccode: 'note', warp: false, argIds: [] };
+
 class Compiler {
   constructor(opts) {
     this.o = opts;
@@ -54,6 +56,8 @@ class Compiler {
     this.funcs = new Map();
     this.curDef = null;
     this.declared = { vars: [], lists: [], broadcasts: [] };
+    this.comments = {};
+    this.looseComments = [];
     this.salt = opts.salt || 'q';
   }
   id() { return `${this.salt}${(this.n++).toString(36)}`; }
@@ -161,7 +165,8 @@ class Compiler {
         items.forEach(it => { A.push({ br: s.br, s: it }); L.push(''); });
       } else L[L.length - 1] += s.s;
     }
-    const fn = this.funcs.get(labelKey(L));
+    let fn = this.funcs.get(labelKey(L));
+    if (!fn && L.length === 1 && L[0].trim() === 'note') fn = NOTE_FN;
     if (!fn) return null;
     return { k: 'call', fn, args: A, line };
   }
@@ -349,6 +354,24 @@ class Compiler {
     else if (t === 'message') b.fields[sl.name] = { name: sl.name, value: raw, id: this.broadcastId(raw), variableType: 'broadcast_msg' };
     else b.fields[sl.name] = { name: sl.name, value: raw };
   }
+  // ---------- comentarios ----------
+  newComment(text, blockId) {
+    const id = this.id();
+    const lines = String(text).split('\n').length;
+    this.comments[id] = { id, blockId: blockId || null, x: null, y: null, width: 200, height: Math.min(500, 60 + 18 * lines), minimized: false, text: String(text) };
+    return this.comments[id];
+  }
+  attach(b, text) {
+    if (!b || text === null || text === undefined || String(text).trim() === '') return;
+    if (b.comment) { const c = this.comments[b.comment]; c.text += '\n' + text; return; }
+    const c = this.newComment(text, b.id);
+    b.comment = c.id;
+  }
+  noteBlock(st, parent) {
+    const b = this.mk('procedures_call', { parent, mutation: { tagName: 'mutation', children: [], proccode: 'note', argumentids: '[]', warp: 'false' } });
+    this.attach(b, st.text);
+    return b;
+  }
   // ---------- sentencias ----------
   kindOf(st) {
     // devuelve {kind, def|node}
@@ -357,6 +380,7 @@ class Compiler {
     if (h.kind === 'repeat_until') return { kind: 'c', special: 'control_repeat_until' };
     if (h.kind === 'wait_until') return { kind: 'stack', special: 'control_wait_until' };
     if (h.kind === 'def') return { kind: 'def' };
+    if (h.kind === 'comment') return { kind: 'comment' };
     const node = this.resolve(h.expr);
     st.node = node;
     if (node.k === 'block') return { kind: node.def.kind, node };
@@ -370,9 +394,11 @@ class Compiler {
       try {
         if (capped) this.err('No se puede colocar nada después de un bloque que cierra el script (forever / stop / delete_this_clone)', st.line);
         const k = this.kindOf(st);
+        if (k.kind === 'comment') { const nb = this.noteBlock(st, prev ? prev.id : parent); if (!first) first = nb; if (prev) prev.next = nb.id; prev = nb; continue; }
         if (k.kind === 'hat' || k.kind === 'def') this.err('Un bloque de evento/def solo puede estar al inicio de un script (columna 0)', st.line);
         if (k.kind === 'reporter' || k.kind === 'bool') this.err('Un reportero no puede ir como sentencia dentro de un script', st.line);
         const blk = this.stmt(st, k, prev ? prev.id : parent, prev);
+        this.attach(blk, st.comment);
         if (!first) first = blk;
         if (prev) prev.next = blk.id;
         prev = blk;
@@ -453,29 +479,32 @@ class Compiler {
       if (st.blank) { loose = null; continue; }
       try {
         const k = this.kindOf(st);
+        if (k.kind === 'comment') { loose = null; const pc = { isComment: true, text: st.text, id: '#c' + this.n++ }; tops.push(pc); this.looseComments.push(pc); continue; }
         if (k.kind === 'def') {
           loose = null;
           if (!st.fn) continue;
-          tops.push(this.defScript(st));
+          { const d = this.defScript(st); this.attach(d, st.comment); tops.push(d); }
         } else if (k.kind === 'hat') {
           loose = null;
           const hb = this.block(k.node, null);
-          hb.topLevel = true; hb._st = st;
+          hb.topLevel = true; hb._st = st; this.attach(hb, st.comment);
           const f = this.stmtChain(st.body, hb.id);
           if (f) hb.next = f.id;
           tops.push(hb);
         } else if (k.kind === 'reporter' || k.kind === 'bool') {
           loose = null;
           const bid = this.expr(k.node, 'text', null);
-          const b = this.blocks[bid]; b.topLevel = true; b._st = st; tops.push(b);
+          const b = this.blocks[bid]; b.topLevel = true; b._st = st; this.attach(b, st.comment); tops.push(b);
         } else {
           // sentencia suelta: forma una pila con las siguientes sin línea en blanco
           if (loose) { // continuar pila
             const blk = this.stmt(st, k, loose.last.id);
+            this.attach(blk, st.comment);
             if (loose.last._cap) this.err('No se puede colocar nada después de un bloque que cierra el script', st.line);
             loose.last.next = blk.id; loose.last = blk;
           } else {
             const blk = this.stmt(st, k, null);
+            this.attach(blk, st.comment);
             blk.topLevel = true; blk._st = st; tops.push(blk);
             loose = { last: blk };
           }
@@ -506,11 +535,12 @@ class Compiler {
   }
   finish(tops) {
     const count = id => { let n = 0; let c = id; const seen = new Set(); const walk = b => { if (!b || seen.has(b.id)) return; seen.add(b.id); n++; if (!b.shadow) for (const i of Object.values(b.inputs)) if (i.block && !this.blocks[i.block].shadow) walk(this.blocks[i.block]); if (b.next) walk(this.blocks[b.next]); }; walk(this.blocks[id]); return n; };
-    layout(tops, t => 50 + count(t.id) * 38);
+    layout(tops, t => t.isComment ? 40 + String(t.text).split('\n').length * 20 : 50 + count(t.id) * 38);
+    for (const pc of this.looseComments) { const c = this.newComment(pc.text, null); c.x = pc.x; c.y = pc.y; }
     for (const b of Object.values(this.blocks)) { delete b._cap; delete b._st; }
     return this.result();
   }
-  result() { return { blocks: this.blocks, errors: this.errors, warnings: this.warnings, declared: this.declared, funcs: [...this.funcs.values()] }; }
+  result() { return { blocks: this.blocks, comments: this.comments, errors: this.errors, warnings: this.warnings, declared: this.declared, funcs: [...this.funcs.values()] }; }
 }
 
 /**

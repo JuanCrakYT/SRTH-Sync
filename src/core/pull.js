@@ -9,7 +9,7 @@ function canonByTarget(files) {
   try {
     const cp = compileProject(files, { autoDeclare: true });
     if (cp.errors.length) return null;
-    for (const r of cp.results) out.set(r.t.codePath, JSON.stringify(canonical(r.res.blocks)));
+    for (const r of cp.results) out.set(r.t.codePath, JSON.stringify(canonical(r.res.blocks, r.res.comments)));
   } catch { return null; }
   return out;
 }

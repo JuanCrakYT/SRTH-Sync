@@ -15,7 +15,7 @@ function newProject() {
   const f = new Map();
   const pop = wav(880, 120), miau = wav(440, 300);
   f.set('data.json', json({ type: 'stage', name: 'Stage', volume: 100, current_costume: 0, tempo: 60, video_transparency: 50, video_state: 'on', text_to_speech_language: null,
-    variables: {}, lists: {}, costumes: [{ name: 'backdrop1', file: 'backdrop1.svg', rotationCenterX: 240, rotationCenterY: 180 }], sounds: [{ name: 'pop', file: 'pop.wav', rate: pop.rate, sampleCount: pop.samples }],
+    variables: {}, lists: {},
     broadcasts: [], extensions: [], monitors: [] }));
   f.set('stage.srth', '');
   f.set('backdrop1.svg', svg('<rect width="480" height="360" fill="#ffffff"/>', 480, 360));
@@ -25,8 +25,7 @@ function newProject() {
   f.set('Sprite1/costume2.svg', svg('<circle cx="48" cy="50" r="40" fill="#ff8c1a" stroke="#cf6a00" stroke-width="4"/><circle cx="34" cy="40" r="6" fill="#fff"/><circle cx="62" cy="40" r="6" fill="#fff"/><path d="M30 70 Q48 56 66 70" stroke="#fff" stroke-width="4" fill="none"/>'));
   f.set('Sprite1/Miau.wav', miau.buf);
   f.set('Sprite1/data.json', json({ type: 'sprite', name: 'Sprite1', position: { x: 0, y: 0 }, size: 100, direction: 90, rotation_style: 'all_around', show: true, draggable: false, layer: 1,
-    volume: 100, current_costume: 0, variables: {}, lists: {}, costumes: [{ name: 'costume1', file: 'costume1.svg', bitmapResolution: 1, rotationCenterX: 48, rotationCenterY: 50 }, { name: 'costume2', file: 'costume2.svg', bitmapResolution: 1, rotationCenterX: 48, rotationCenterY: 50 }],
-    sounds: [{ name: 'Miau', file: 'Miau.wav', rate: miau.rate, sampleCount: miau.samples }] }));
+    volume: 100, current_costume: 0, variables: {}, lists: {}, }));
   return f;
 }
 module.exports = { newProject };

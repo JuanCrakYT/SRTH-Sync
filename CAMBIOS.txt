@@ -1,0 +1,4 @@
+Archivos cambiados/nuevos (copia la carpeta encima de la tuya y acepta reemplazar).
+Nuevos: src/core/assets.js, vscode-extension/core/assets.js, test/**/assets.json
+Importante: reemplaza también la carpeta test/ (data.json ya no lleva costumes/sounds).
+Tras copiar: recarga la extensión de VS Code y recarga el addon en chrome://extensions.

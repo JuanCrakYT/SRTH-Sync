@@ -22,7 +22,7 @@ for (const t of proj.targets) {
   if (!t.isStage) for (const [id, v] of Object.entries(proj.targets[0].lists)) gl[v[0]] = { id };
   const bc = {}; for (const [id, n] of Object.entries(proj.targets[0].broadcasts)) bc[n] = id;
   const res = compileTarget(text, { name: t.name, isStage: t.isStage, vars: t.isStage ? gv : vars, lists, globalVars: t.isStage ? vars : gv, globalLists: t.isStage ? lists : gl, broadcasts: bc, autoDeclare: false });
-  const a = canonical(exp), b = canonical(res.blocks);
+  const a = canonical(exp, t.comments), b = canonical(res.blocks, res.comments);
   const same = JSON.stringify(a) === JSON.stringify(b);
   console.log(`${t.name}: ${Object.keys(t.blocks).length} bloques, ${text.split('\n').length} líneas, errores=${res.errors.length}, advertencias=${warnings.length}, ${same ? 'IGUAL' : 'DIFERENTE'}`);
   if (res.errors.length) console.log(res.errors.slice(0, 5));

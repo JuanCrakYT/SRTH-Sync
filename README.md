@@ -20,7 +20,7 @@ Scratch Conversor/
 
 1. **Navegador**: `chrome://extensions` → modo desarrollador → *Cargar descomprimida* → `assets/scratch-addons`
    (desactiva antes la versión de la tienda de Scratch Addons para no duplicar). El addon **SRTH Sync** viene activado:
-   verás un punto de color junto a "SRTH" en la barra del editor (gris = sin conexión, verde = conectado; clic = conectar/desconectar).
+   verás un punto de color junto a "SRTH" en la barra del editor (gris = sin conexión, verde = conectado; clic = conectar; con la conexión activa, clic abre el menú **Pull desde VS Code** (código / proyecto completo) o desconectar).
 2. **VS Code**: copia `vscode-extension/` a `~/.vscode/extensions/scratch-srth` (o ábrela y pulsa F5; o `npx @vscode/vsce package`). Abre la carpeta `test/` (o cualquier proyecto con `stage.srth`).
 3. En VS Code: el servidor arranca solo (`Scratch: Start Server`, puerto 8765). Abre un proyecto en scratch.mit.edu/projects/editor, o carga el `.sb3` equivalente (`python main.py pack test juego.sb3`).
 4. Edita un `.srth` y guarda → se envía al navegador. Comandos: **Push / Pull / Push Full / Green Flag / Stop All / Check / Import / Export** (`Ctrl+Shift+P` → "Scratch:").

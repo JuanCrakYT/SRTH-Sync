@@ -8,7 +8,7 @@ const { buildApplyPayload } = require('./core/livepayload');
 const B = core.blocks;
 
 let server = null, root = null, status, diag, out;
-let lastPush = 0, browserDirty = false, pushTimer = null, hello = null;
+let assetsDirty = false, lastPush = 0, browserDirty = false, pushTimer = null, hello = null;
 
 const cfg = () => vscode.workspace.getConfiguration('srth');
 const log = m => out.appendLine(`[${new Date().toLocaleTimeString()}] ${m}`);
@@ -30,13 +30,19 @@ function updateStatus() {
   if (!server) { status.text = '$(circle-slash) SRTH: off'; status.tooltip = 'Servidor detenido. Clic para abrir el menú.'; status.backgroundColor = undefined; }
   else if (!server.connected) { status.text = `$(plug) SRTH: esperando navegador :${server.port}`; status.tooltip = 'Abre Scratch con el addon "SRTH Sync" activo.'; status.backgroundColor = undefined; }
   else if (browserDirty) { status.text = '$(sync) SRTH: navegador modificado'; status.tooltip = 'El proyecto cambió en el navegador. Usa "Scratch: Pull from Browser" para traerlo.'; status.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); }
+  else if (assetsDirty) { status.text = '$(file-media) SRTH: assets modificados'; status.tooltip = 'Cambiaron disfraces/sonidos. El Push normal solo envía código: usa "Scratch: Push Full Project".'; status.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); }
   else { status.text = '$(check) SRTH: conectado'; status.tooltip = 'Navegador conectado.'; status.backgroundColor = undefined; }
   status.show();
 }
 
 async function startServer(silent) {
   if (server) { if (!silent) vscode.window.showInformationMessage('El servidor ya está activo.'); return; }
-  const s = new LinkServer({ port: cfg().get('port'), allowedOrigins: cfg().get('allowedOrigins') });
+  const s = new LinkServer({ port: cfg().get('port'), allowedOrigins: cfg().get('allowedOrigins'), provider: {
+    // "Pull from VS Code" pedido desde el navegador (addon)
+    code: async () => { if (!root) throw new Error('VS Code no tiene un proyecto .srth abierto'); const p = buildApplyPayload(core.readFolder(root)); lastPush = Date.now(); return p; },
+    full: async () => { if (!root) throw new Error('VS Code no tiene un proyecto .srth abierto'); const r = core.packFolder(core.readFolder(root)); lastPush = Date.now(); return r.sb3; },
+  } });
+  s.on('pull', m => { log(`el navegador pidió Pull from VS Code (${m === 'full' ? 'proyecto completo' : 'código'})`); lastPush = Date.now(); });
   try { await s.start(); } catch (e) { vscode.window.showErrorMessage(`No se pudo iniciar el servidor en el puerto ${s.port}: ${e.message}`); return; }
   server = s;
   global.__srv = s;
@@ -118,7 +124,7 @@ async function pushFull() {
   if (!root) return; if (!server || !server.connected) return vscode.window.showWarningMessage('No hay navegador conectado.');
   const ok = await vscode.window.showWarningMessage('Esto recarga TODO el proyecto del navegador con el de las carpetas (se pierde el estado en ejecución).', { modal: true }, 'Recargar');
   if (ok !== 'Recargar') return;
-  try { const { sb3 } = core.packFolder(core.readFolder(root)); lastPush = Date.now(); await server.loadProject(sb3); lastPush = Date.now(); vscode.window.showInformationMessage('Proyecto recargado en el navegador.'); }
+  try { const { sb3 } = core.packFolder(core.readFolder(root)); lastPush = Date.now(); await server.loadProject(sb3); lastPush = Date.now(); assetsDirty = false; updateStatus(); vscode.window.showInformationMessage('Proyecto recargado en el navegador (disfraces y sonidos detectados en las carpetas).'); }
   catch (e) { if (e.details) publish(e.details, true); vscode.window.showErrorMessage(e.message.split('\n')[0]); }
 }
 async function pull(askFolder) {
@@ -242,6 +248,23 @@ function activate(ctx) {
       }, 250);
     }),
     vscode.workspace.onDidOpenTextDocument(checkDocument),
+    ...(() => {
+      // disfraces/sonidos se detectan en la carpeta: avisar cuando cambian (el Push de código no los envía)
+      const w = vscode.workspace.createFileSystemWatcher('**/*.{svg,png,jpg,jpeg,wav,mp3}');
+      const w2 = vscode.workspace.createFileSystemWatcher('**/assets.json');
+      let t;
+      const h = uri => {
+        if (!root || !inProject(uri.fsPath) || !server || !server.connected) return;
+        clearTimeout(t);
+        t = setTimeout(async () => {
+          if (assetsDirty) return;
+          assetsDirty = true; updateStatus();
+          const a = await vscode.window.showInformationMessage('Cambiaron disfraces/sonidos en las carpetas. El Push normal solo envía código.', 'Push Full Project', 'Después');
+          if (a === 'Push Full Project') vscode.commands.executeCommand('srth.pushFull');
+        }, 600);
+      };
+      return [w, w2, w.onDidCreate(h), w.onDidChange(h), w.onDidDelete(h), w2.onDidCreate(h), w2.onDidChange(h), w2.onDidDelete(h)];
+    })(),
     vscode.workspace.onDidChangeTextDocument(e => { clearTimeout(checkDocument._t); checkDocument._t = setTimeout(() => checkDocument(e.document), 350); }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => { root = findRoot(); updateStatus(); }));
   updateStatus();

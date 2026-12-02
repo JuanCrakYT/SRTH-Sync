@@ -31,6 +31,7 @@ function expandBlocks(comp) {
     const b = { id, opcode: blk.opcode, inputs: {}, fields: {}, next: blk.next || null, topLevel: !!blk.topLevel, parent: blk.parent || null, shadow: !!blk.shadow };
     if (blk.x !== undefined) { b.x = blk.x; b.y = blk.y; }
     if (blk.mutation) b.mutation = JSON.parse(JSON.stringify(blk.mutation));
+    if (blk.comment) b.comment = blk.comment;
     for (const [fn, f] of Object.entries(blk.fields || {})) {
       const o = { name: fn, value: f[0] };
       if (f.length > 1 && f[1] !== null && f[1] !== undefined) o.id = f[1];
@@ -93,6 +94,7 @@ function compressBlocks(exp) {
       o.fields[n] = f.id !== undefined ? [f.value, f.id] : [f.value, null];
     }
     if (b.mutation) o.mutation = b.mutation;
+    if (b.comment) o.comment = b.comment;
     if (b.topLevel) { o.x = b.x || 0; o.y = b.y || 0; }
     ser[id] = o;
   }

@@ -1,6 +1,7 @@
 'use strict';
 const B = require('./blocks');
 const { labelsOfProccode, proccodeFromLabels } = require('./compiler');
+const { escapeComment } = require('./parser');
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const NUMRE = /^-?(\d+(\.\d+)?|\d+)([eE][+-]?\d+)?$/;
@@ -22,10 +23,16 @@ const otherLabel = l => (IDENT.test(l) ? l : q(l));
 class Decompiler {
   constructor(blocks, opts) {
     this.b = blocks; this.o = opts || {}; this.warnings = [];
+    this.comments = (opts && opts.comments) || {};
     this.procs = new Map();
     this.cur = null;
   }
   get(id) { return this.b[id]; }
+  commentText(b) {
+    const c = b.comment && this.comments[b.comment];
+    return c && String(c.text).trim() !== '' ? String(c.text).trim() : null;
+  }
+  trail(b) { const t = this.commentText(b); return t === null ? '' : ' # ' + escapeComment(t); }
   fnInfo(pc, names, ids) {
     const { labels, bools } = labelsOfProccode(pc);
     const ps = bools.map((bool, i) => ({ name: names && names[i] !== undefined ? names[i] : `arg${i + 1}`, bool }));
@@ -169,23 +176,28 @@ class Decompiler {
     const pad = '    '.repeat(indent);
     const op = b.opcode;
     switch (op) {
-      case 'control_if': out.push(`${pad}if ${this.inputStr(b, 'CONDITION', 'bool')}:`); this.body(b, 'SUBSTACK', indent, out); return;
+      case 'control_if': out.push(`${pad}if ${this.inputStr(b, 'CONDITION', 'bool')}:${this.trail(b)}`); this.body(b, 'SUBSTACK', indent, out); return;
       case 'control_if_else':
-        out.push(`${pad}if ${this.inputStr(b, 'CONDITION', 'bool')}:`); this.body(b, 'SUBSTACK', indent, out);
+        out.push(`${pad}if ${this.inputStr(b, 'CONDITION', 'bool')}:${this.trail(b)}`); this.body(b, 'SUBSTACK', indent, out);
         out.push(`${pad}else:`); this.body(b, 'SUBSTACK2', indent, out); return;
-      case 'control_repeat_until': out.push(`${pad}repeat_until ${this.inputStr(b, 'CONDITION', 'bool')}:`); this.body(b, 'SUBSTACK', indent, out); return;
-      case 'control_wait_until': out.push(`${pad}wait_until ${this.inputStr(b, 'CONDITION', 'bool')}`); return;
-      case 'procedures_call': out.push(pad + this.call(b)); return;
+      case 'control_repeat_until': out.push(`${pad}repeat_until ${this.inputStr(b, 'CONDITION', 'bool')}:${this.trail(b)}`); this.body(b, 'SUBSTACK', indent, out); return;
+      case 'control_wait_until': out.push(`${pad}wait_until ${this.inputStr(b, 'CONDITION', 'bool')}${this.trail(b)}`); return;
+      case 'procedures_call': {
+        // bloque "note": llamada sin definición cuyo único contenido es su comentario -> línea de comentario
+        const ct = this.commentText(b);
+        if (b.mutation.proccode === 'note' && ct !== null && !this.procs.has('note')) { out.push(`${pad}# ${escapeComment(ct)}`); return; }
+        out.push(pad + this.call(b) + this.trail(b)); return;
+      }
     }
     const d = B.BY_OP[op];
     if (!d) {
       const hasSub = Object.keys(b.inputs).some(n => /^SUBSTACK/.test(n));
-      out.push(pad + this.raw(b));
+      out.push(pad + this.raw(b) + this.trail(b));
       return;
     }
     const text = this.pattern(d, b);
-    if (d.kind === 'c' || d.kind === 'ccap') { out.push(`${pad}${text}:`); this.body(b, 'SUBSTACK', indent, out); }
-    else out.push(pad + text);
+    if (d.kind === 'c' || d.kind === 'ccap') { out.push(`${pad}${text}:${this.trail(b)}`); this.body(b, 'SUBSTACK', indent, out); }
+    else out.push(pad + text + this.trail(b));
   }
   // ----- programa -----
   run() {
@@ -202,17 +214,24 @@ class Decompiler {
       info.warp = m.warp === 'true' || m.warp === true;
       this.procs.set(m.proccode, info);
     }
+    // comentarios sueltos (sin bloque) -> líneas de comentario en la columna 0
+    for (const c of Object.values(this.comments)) {
+      const tb = c.blockId ? this.get(c.blockId) : null;
+      if (tb && tb.shadow) { this.warnings.push('Comentario sobre un bloque interno (no representable) omitido'); continue; }
+      if (!tb && String(c.text).trim() !== '') tops.push({ isComment: true, text: String(c.text).trim(), x: c.x || 0, y: c.y || 0 });
+    }
     tops.sort((a, b) => (Math.round((a.x || 0) / 540) - Math.round((b.x || 0) / 540)) || ((a.y || 0) - (b.y || 0)));
     const scripts = [];
     for (const t of tops) {
       const out = [];
-      if (t.opcode === 'procedures_definition') this.defScript(t, out);
-      else if (B.OP_TO_BIN[t.opcode] || ['data_variable', 'data_listcontents', 'operator_not'].includes(t.opcode) || (B.BY_OP[t.opcode] && ['reporter', 'bool'].includes(B.BY_OP[t.opcode].kind)) || t.opcode.startsWith('argument_reporter')) out.push(this.ex(t));
+      if (t.isComment) out.push('# ' + escapeComment(t.text));
+      else if (t.opcode === 'procedures_definition') this.defScript(t, out);
+      else if (B.OP_TO_BIN[t.opcode] || ['data_variable', 'data_listcontents', 'operator_not'].includes(t.opcode) || (B.BY_OP[t.opcode] && ['reporter', 'bool'].includes(B.BY_OP[t.opcode].kind)) || t.opcode.startsWith('argument_reporter')) out.push(this.ex(t) + this.trail(t));
       else {
         const d = B.BY_OP[t.opcode];
-        if (d && d.kind === 'hat') { out.push(this.pattern(d, t)); this.chain(t.next, 1, out); }
+        if (d && d.kind === 'hat') { out.push(this.pattern(d, t) + this.trail(t)); this.chain(t.next, 1, out); }
         else if (t.opcode === 'control_if' || t.opcode === 'control_if_else' || d || t.opcode === 'procedures_call' || t.opcode === 'control_repeat_until' || t.opcode === 'control_wait_until') this.chain(t.id, 0, out);
-        else { out.push(this.raw(t)); this.chain(t.next, 0, out); }
+        else { out.push(this.raw(t) + this.trail(t)); this.chain(t.next, 0, out); }
       }
       scripts.push(out.join('\n'));
     }
@@ -235,7 +254,7 @@ class Decompiler {
     let head;
     if (info.labels.slice(1).every(l => l === '')) head = `def ${firstLabel(info.labels[0])}(${ptxt.join(', ')}):`;
     else { head = 'def ' + (info.labels[0] === '' ? '' : firstLabel(info.labels[0])); ptxt.forEach((p, i) => { head += `(${p})`; if (info.labels[i + 1]) head += otherLabel(info.labels[i + 1]); }); head += ':'; }
-    out.push(head);
+    out.push(head + this.trail(t));
     const nameOk = info.labels.slice(1).every(l => l === '') && IDENT.test(info.labels[0]) && firstLabel(info.labels[0]) === info.labels[0];
     this.cur = { labels: info.labels, useName: nameOk };
     this.chain(t.next, 1, out);

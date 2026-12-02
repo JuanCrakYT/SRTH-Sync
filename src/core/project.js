@@ -5,6 +5,7 @@ const { readZip, writeZip } = require('./zip');
 const sb3 = require('./sb3');
 const { decompile } = require('./decompiler');
 const { compileTarget } = require('./compiler');
+const { detectAssets, makeSidecar, SIDECAR } = require('./assets');
 
 const md5 = b => crypto.createHash('md5').update(b).digest('hex');
 const hashId = (...a) => 'v_' + crypto.createHash('sha1').update(a.join('\u0001')).digest('hex').slice(0, 16);
@@ -47,10 +48,10 @@ function unpackProject(proj, getAsset) {
   for (const t of proj.targets) {
     const prefix = t.isStage ? '' : uniq(dirs, sanitize(t.name), '') + '/';
     const exp = sb3.expandBlocks(t.blocks || {});
-    const dec = decompile(exp, { isStage: t.isStage });
+    const dec = decompile(exp, { isStage: t.isStage, comments: t.comments || {} });
     dec.warnings.forEach(w => warnings.push(`${t.name}: ${w}`));
     files.set(prefix + (t.isStage ? 'stage.srth' : 'code.srth'), dec.text);
-    const used = new Set(['code.srth', 'data.json', 'stage.srth']);
+    const used = new Set(['code.srth', 'data.json', 'stage.srth', SIDECAR]);
     const costumes = (t.costumes || []).map(c => {
       const data = getAsset(c.md5ext || `${c.assetId}.${c.dataFormat}`);
       const file = uniq(used, sanitize(c.name), '.' + c.dataFormat);
@@ -79,7 +80,9 @@ function unpackProject(proj, getAsset) {
         rotation_style: RS[t.rotationStyle] || t.rotationStyle, show: t.visible, draggable: t.draggable, layer: t.layerOrder, volume: t.volume, current_costume: t.currentCostume };
     }
     d.variables = vars; if (cloud.length) d.cloud_variables = cloud;
-    d.lists = lists; d.costumes = costumes; d.sounds = sounds;
+    d.lists = lists;
+    const side = makeSidecar(costumes, sounds, f => files.get(prefix + f));
+    if (side) files.set(prefix + SIDECAR, json(side));
     if (t.isStage) {
       d.broadcasts = Object.values(t.broadcasts || {});
       d.extensions = proj.extensions || [];
@@ -100,17 +103,24 @@ function unpackProject(proj, getAsset) {
 function listTargets(files) {
   const rootData = files.get('data.json');
   if (!rootData) throw new Error('Falta data.json en la raíz del proyecto (datos del Stage)');
-  const out = [{ dir: '', data: JSON.parse(rootData.toString()), codePath: 'stage.srth', isStage: true }];
+  // disfraces y sonidos: se detectan en la carpeta (data.json antiguo con costumes/sounds sigue funcionando)
+  const withAssets = (dir, data) => { const a = detectAssets(files, dir); if (!data.costumes) data.costumes = a.costumes; if (!data.sounds) data.sounds = a.sounds; return data; };
+  const out = [{ dir: '', data: withAssets('', JSON.parse(rootData.toString())), codePath: 'stage.srth', isStage: true }];
   const seen = new Set();
   for (const p of files.keys()) {
     const m = /^([^/]+)\/data\.json$/.exec(p);
     if (!m || seen.has(m[1])) continue;
     seen.add(m[1]);
-    out.push({ dir: m[1], data: JSON.parse(files.get(p).toString()), codePath: `${m[1]}/code.srth`, isStage: false });
+    out.push({ dir: m[1], data: withAssets(m[1], JSON.parse(files.get(p).toString())), codePath: `${m[1]}/code.srth`, isStage: false });
   }
   return out;
 }
 
+function sbComments(map) {
+  const o = {};
+  for (const c of Object.values(map || {})) o[c.id] = { blockId: c.blockId, x: c.x, y: c.y, width: c.width, height: c.height, minimized: !!c.minimized, text: c.text };
+  return o;
+}
 function scalarId(t, name, type) { return hashId(t, name, type); }
 
 function compileProject(files, opts = {}) {
@@ -193,7 +203,7 @@ function packFolder(files) {
       const { h, n } = addAsset(Buffer.from(f), ext);
       return { assetId: h, name: s.name, dataFormat: ext, rate: s.rate, sampleCount: s.sampleCount, md5ext: n };
     });
-    const tj = { isStage: t.isStage, name, variables, lists, broadcasts: t.isStage ? stageBroadcasts : {}, blocks: sb3.compressBlocks(expanded), comments: {},
+    const tj = { isStage: t.isStage, name, variables, lists, broadcasts: t.isStage ? stageBroadcasts : {}, blocks: sb3.compressBlocks(expanded), comments: sbComments(res.comments),
       currentCostume: d.current_costume || 0, costumes, sounds, volume: d.volume === undefined ? 100 : d.volume };
     if (t.isStage) {
       tj.layerOrder = 0; tj.tempo = d.tempo === undefined ? 60 : d.tempo; tj.videoTransparency = d.video_transparency === undefined ? 50 : d.video_transparency;
@@ -222,4 +232,4 @@ function packFolder(files) {
   return { sb3: writeZip(entries), project: pj };
 }
 
-module.exports = { unpackSb3, unpackProject, packFolder, compileProject, listTargets, sanitize, md5, hashId };
+module.exports = { detectAssets, unpackSb3, unpackProject, packFolder, compileProject, listTargets, sanitize, md5, hashId };

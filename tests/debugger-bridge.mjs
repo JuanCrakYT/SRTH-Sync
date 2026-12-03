@@ -1,0 +1,25 @@
+// Prueba del puente del debugger con un VM simulado: eventos solo con el addon activo y suscripción.
+import { createDebuggerBridge } from '../assets/scratch-addons/addons/srth-sync/debugger-bridge.js';
+import assert from 'assert';
+globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
+const Z = '​​', sent = [];
+let dbgOn = false;
+const th = { target: { id: 't1', isOriginal: true, getName: () => 'Sprite1', blocks: { getBlock: () => ({ opcode: 'looks_say' }) } }, stack: ['b1'], peekStack: () => 'b1', peekStackFrame: () => ({ params: { content: 'hola', label: 't' } }) };
+const vm = { runtime: { sequencer: { stepToProcedure() { return 'old'; } }, greenFlag() {}, _step() {}, currentStepTime: 33.3, _cloneCounter: 2, threads: [th], flyoutBlocks: { getBlock() {} } } };
+const addon = { tab: { getCustomBlock: (c) => dbgOn && c.includes('log') } };
+const b = createDebuggerBridge({ addon, vm, send: (o) => sent.push(o) });
+b.onNotice({ cmd: 'subscribe', on: true });
+assert(sent.some(m => m.kind === 'state' && m.active === false), 'estado inactivo');
+dbgOn = true; await new Promise(r => setTimeout(r, 1300));
+assert(sent.some(m => m.kind === 'state' && m.active === true), 'detecta el addon activo');
+assert(sent.some(m => m.kind === 'threads' && m.threads[0].name === 'Sprite1'), 'hilos');
+vm.runtime.sequencer.stepToProcedure(th, `${Z}log${Z} %s`);
+vm.runtime.sequencer.stepToProcedure(th, `${Z}error${Z} %s`);
+vm.runtime.sequencer.stepToProcedure(th, `${Z}start timer${Z} %s`);
+assert.deepStrictEqual(sent.filter(m => m.kind === 'log').map(m => [m.level, m.text, m.sprite]), [['log', 'hola', 'Sprite1'], ['error', 'hola', 'Sprite1']]);
+assert(sent.some(m => m.kind === 'timer' && m.op === 'start' && m.label === 't'), 'timer');
+vm.runtime.greenFlag(); assert(sent.some(m => m.kind === 'greenflag'));
+b.onNotice({ cmd: 'ping', t: 5 }); assert(sent.some(m => m.kind === 'pong' && m.t === 5));
+b.onNotice({ cmd: 'subscribe', on: false }); const n = sent.length;
+vm.runtime.sequencer.stepToProcedure(th, `${Z}log${Z} %s`); assert.strictEqual(sent.length, n, 'sin suscripción no envía');
+b.dispose(); console.log('✔ puente del debugger OK');

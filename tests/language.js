@@ -293,4 +293,15 @@ bad('else-suelto', `when_green_flag_clicked\n    else:\n        pass\n`.replace(
 bad('aridad-funcion', `def f(a: str):\n    pass\n\nf(1, 2)\n`, /No se reconoce|espera/);
 // el stop "other_scripts" NO cierra
 ok('stop-other', `when_green_flag_clicked\n    stop[other_scripts_in_sprite]\n    say("x")\n`);
+// --- extensiones ---
+ok('ext-music', `when_green_flag_clicked\n    play_drum("(1) Snare Drum")for(0.25)beats\n    set_instrument_to("(1) Piano")\n`, ['music_playDrumForBeats', 'music_setInstrument']);
+ok('ext-prefijo', `when_green_flag_clicked\n    music.play_drum("(1) Snare Drum")for(0.25)beats\n    mus.play_drum("(2) Bass Drum")for(1)beats\n`, ['music_playDrumForBeats']);
+ok('ext-pen', `when_green_flag_clicked\n    pen_down\n    erase_all\n    stamp\n    pen_up\n`, ['pen_penDown', 'pen_clear', 'pen_stamp', 'pen_penUp']);
+bad('ext-opcion-invalida', `when_green_flag_clicked\n    play_drum("(99) Nada")for(1)beats\n`, /Snare Drum|opciones|inválid/i);
+ok('debugger-bloques', `when_green_flag_clicked\n    log("hola")\n    warn("x")\n    start_timer("t")\n    stop_timer("t")\n`);
+// --- bloques no oficiales ---
+{
+  const f = comp(`when_green_flag_clicked\n    volar(3)veces\n`, { unofficial: true });
+  assert.deepStrictEqual(f.errors, [], 'unofficial debe aceptar bloques desconocidos'); n++;
+}
 console.log(`${n} pruebas de lenguaje OK`);

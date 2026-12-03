@@ -13,6 +13,7 @@ const q = s => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').repla
 const name = s => (IDENT.test(s) ? s : q(s));
 const lit = (v, type) => {
   v = v === undefined || v === null ? '' : String(v);
+  if (type === 'matrix') return q(v);
   if (type === 'color' && /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.test(v)) return v;
   if (NUMRE.test(v)) return v;
   return q(v);
@@ -34,6 +35,8 @@ class Decompiler {
   }
   trail(b) { const t = this.commentText(b); return t === null ? '' : ' # ' + escapeComment(t); }
   fnInfo(pc, names, ids) {
+    const dbg = B.EXT.DEBUGGER.find(f => f.proccode === pc);
+    if (dbg) return { labels: dbg.labels.slice(), params: dbg.params.map(p => ({ ...p })), proccode: pc };
     const { labels, bools } = labelsOfProccode(pc);
     const ps = bools.map((bool, i) => ({ name: names && names[i] !== undefined ? names[i] : `arg${i + 1}`, bool }));
     return { labels, params: ps, proccode: pc };
@@ -62,7 +65,8 @@ class Decompiler {
     return this.menuName(menu, v);
   }
   menuName(menu, v) {
-    for (const [k, iv] of Object.entries(menu.vals)) if (iv === v && (menu.name !== 'keyopt' || true)) return canonKey(menu, k, v);
+    for (const [k, iv] of Object.entries(menu.vals)) if (iv === v && (menu.name !== 'keyopt' || true)) return IDENT.test(k) && !RESERVED.has(k) ? canonKey(menu, k, v) : q(k);
+    if (menu.strict && v !== '') this.warnings.push(`Opción no estándar "${v}" en el menú ${menu.name} (activa "unofficial_functions" en data.json si la necesitas)`);
     return q(v);
   }
   fieldStr(sl, f) {
@@ -105,7 +109,7 @@ class Decompiler {
     return this.raw(b);
   }
   pattern(d, b) {
-    let out = '';
+    let out = d.ambig ? (B.EXT.EXT_DISPLAY[d.cat] || d.cat) + ';' : '';
     for (const p of d.parts) {
       if (!p.slot) { out += p.s; continue; }
       if (p.type.startsWith('@')) {

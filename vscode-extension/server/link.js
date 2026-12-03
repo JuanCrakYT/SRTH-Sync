@@ -42,10 +42,24 @@ class LinkServer extends EventEmitter {
       if (m.binary) { c.state.expectBinary = m; return; }
       if (m.type === 'changed') { this.emit('changed', m); return; }
       if (m.type === 'pull') { this.onPull(c, m); return; }
+      if (m.type === 'rpc') { this.onRpc(c, m); return; }
+      if (m.type === 'dbg') { this.emit('dbg', m, c); return; }
       if (m.id && this.pending.has(m.id)) { this.settle(m.id, m); return; }
       this.emit('message', m, c);
     });
     this.emit('connection', c);
+  }
+  // llamadas del navegador a funciones del provider (solo las permitidas): versiones / instalar
+  async onRpc(c, m) {
+    const ALLOWED = ['versions', 'install'];
+    const send = o => { try { c.send(JSON.stringify({ type: 'rpcResult', cid: m.cid, method: m.method, ...o })); } catch {} };
+    if (!ALLOWED.includes(m.method) || !this.provider || typeof this.provider[m.method] !== 'function') return send({ ok: false, error: 'no disponible' });
+    try { send({ ok: true, result: await this.provider[m.method](m.args || {}) }); }
+    catch (e) { send({ ok: false, error: String(e.message || e) }); }
+  }
+  /** Envía un aviso (p. ej. commit nuevo en GitHub) a todos los navegadores conectados */
+  notify(obj, only) {
+    for (const c of only ? [only] : this.clients) { try { c.send(JSON.stringify({ type: 'notice', ...obj })); } catch {} }
   }
   async onPull(c, m) {
     const mode = m.mode === 'full' ? 'full' : 'code';

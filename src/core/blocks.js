@@ -1,4 +1,5 @@
 'use strict';
+const X = require('./extensions');
 // Tabla de bloques de Scratch 3 (inglés) -> sintaxis .srth
 // Notación del patrón: texto literal tal como se escribe; (NAME:tipo) = slot de valor;
 // [NAME:tipo] = dropdown de campo. Tipos de valor: num pos whole int angle text color bool any msg
@@ -10,6 +11,18 @@ const CATS = {
   operators: 'operators', ope: 'operators', variables: 'variables', var: 'variables',
   list: 'list', lis: 'list', pen: 'pen',
 };
+// extensiones: nombre completo, 3 primeras letras (si no chocan con otra extensión) y alias
+{
+  const full = {};
+  for (const [n, cat] of Object.entries(X.EXT_NAMES)) full[n.replace(/:/g, '_')] = cat;
+  Object.assign(CATS, full, X.EXT_ALIASES);
+  const by3 = {};
+  for (const cat of Object.values(X.EXT_NAMES)) { const k = cat.slice(0, 3); (by3[k] = by3[k] || new Set()).add(cat); }
+  for (const [k, set] of Object.entries(by3)) {
+    if (CATS[k] && CATS[k] !== [...set][0]) continue;       // ya es de una categoría base (mot, loo...)
+    CATS[k] = set.size === 1 ? [...set][0] : '?' + [...set].join('/');   // '?...' = ambiguo: hay que escribir el nombre completo
+  }
+}
 
 const KEYS = {};
 ['space', 'up_arrow', 'down_arrow', 'right_arrow', 'left_arrow', 'any'].forEach(k => KEYS[k] = k.replace(/_/g, ' '));
@@ -32,6 +45,7 @@ const ENUMS = {
   penparam: { color: 'color', saturation: 'saturation', brightness: 'brightness', transparency: 'transparency' },
   prop: { 'backdrop_#': 'backdrop #', backdrop_name: 'backdrop name', volume: 'volume', x_position: 'x position', y_position: 'y position', direction: 'direction', 'costume_#': 'costume #', costume_name: 'costume name', size: 'size' },
 };
+Object.assign(ENUMS, X.ENUMS);
 // canon de impresión para duplicados (alias): el primero que aparece con ese valor interno
 const ENUM_CANON = {};
 for (const [n, m] of Object.entries(ENUMS)) {
@@ -55,11 +69,13 @@ const MENUS = {
   penparam: { op: 'pen_menu_colorParam', field: 'colorParam', vals: ENUMS.penparam, def: 'color' },
   msg: { op: 'event_broadcast_menu', field: 'BROADCAST_OPTION', vals: {}, def: '', broadcast: true },
 };
+Object.assign(MENUS, X.MENUS);
 const MENU_BY_OP = {};
 for (const [n, m] of Object.entries(MENUS)) { m.name = n; MENU_BY_OP[m.op] = m; }
 
 const NUMTYPE = { num: ['math_number', 'NUM', 4], pos: ['math_positive_number', 'NUM', 5], whole: ['math_whole_number', 'NUM', 6],
-  int: ['math_integer', 'NUM', 7], angle: ['math_angle', 'NUM', 8], color: ['colour_picker', 'COLOUR', 9], text: ['text', 'TEXT', 10], any: ['text', 'TEXT', 10] };
+  int: ['math_integer', 'NUM', 7], angle: ['math_angle', 'NUM', 8], color: ['colour_picker', 'COLOUR', 9], text: ['text', 'TEXT', 10], any: ['text', 'TEXT', 10],
+  note: [X.TYPES.note[0], X.TYPES.note[1], null], matrix: [X.TYPES.matrix[0], X.TYPES.matrix[1], null] };
 
 // [opcode, categoría, tipo, patrón, alias[]]
 // tipos: stack hat c ccap cap reporter bool
@@ -193,6 +209,8 @@ const T = [
   ['pen_setPenSizeTo', 'pen', 'stack', 'set_pen_size_to(SIZE:num)'],
 ];
 
+T.push(...X.T);
+
 // operadores infijos (estilo Python)
 const BINOPS = {
   '+': ['operator_add', 'NUM1', 'NUM2', 5], '-': ['operator_subtract', 'NUM1', 'NUM2', 5],
@@ -223,19 +241,20 @@ function sigOf(parts, catPrefixStripped) {
   parts.forEach((p, i) => {
     if (p.slot) { out.push('@'); return; }
     let s = p.s;
-    if (i === 0 && catPrefixStripped) s = s.replace(/^[a-z]+\./i, '');
+    if (i === 0 && catPrefixStripped) s = s.replace(/^[a-z][a-z0-9_:]*\./i, '');
     s = trimU(s).toLowerCase();
     if (s) out.push(s);
   });
   return out.join('|');
 }
 
+const EXT_CATS = new Set(Object.values(X.EXT_NAMES));
 const DEFS = [];
 const BY_OP = {};
 const BY_SIG = {};
 for (const [op, cat, kind, pat, aliases] of T) {
   const parts = parsePattern(pat);
-  const def = { op, cat, kind, pat, parts, slots: parts.filter(p => p.slot), special: false };
+  const def = { op, cat, kind, pat, parts, slots: parts.filter(p => p.slot), special: false, ext: EXT_CATS.has(cat) };
   if (op === 'control_if' || op === 'control_if_else' || op === 'control_wait_until' || op === 'control_repeat_until') def.special = true;
   DEFS.push(def); BY_OP[op] = def;
   if (def.special) continue;
@@ -245,4 +264,10 @@ for (const [op, cat, kind, pat, aliases] of T) {
   for (const s of sigs) (BY_SIG[s] = BY_SIG[s] || []).push(def);
 }
 
-module.exports = { CATS, ENUMS, ENUM_CANON, MENUS, MENU_BY_OP, NUMTYPE, DEFS, BY_OP, BY_SIG, BINOPS, OP_TO_BIN, OPSLOT, KEYS, sigOf, parsePattern, trimU };
+// bloques de extensión con la misma firma y los mismos corchetes que otro bloque: hay que escribir "extensión;" delante
+for (const defs of Object.values(BY_SIG)) {
+  if (defs.length < 2) continue;
+  const key = d => d.slots.map(s => s.br).join('');
+  for (const d of defs) if (d.ext && d.kind !== 'reporter' && d.kind !== 'bool' && defs.some(o => o !== d && key(o) === key(d))) d.ambig = true;
+}
+module.exports = { CATS, ENUMS, ENUM_CANON, MENUS, MENU_BY_OP, NUMTYPE, DEFS, BY_OP, BY_SIG, BINOPS, OP_TO_BIN, OPSLOT, KEYS, sigOf, parsePattern, trimU, EXT: X, EXT_CATS };

@@ -14,5 +14,22 @@
   "srth-sync/menuPullCode": "Pull code from VS Code",
   "srth-sync/menuPullFull": "Pull full project from VS Code (reload)",
   "srth-sync/menuDisconnect": "Disconnect",
-  "srth-sync/confirmPullFull": "This replaces the whole project in the editor with the one in VS Code (costumes, sounds and code). Continue?"
+  "srth-sync/confirmPullFull": "This replaces the whole project in the editor with the one in VS Code (costumes, sounds and code). Continue?",
+  "srth-sync/menuVersions": "GitHub versions / update…",
+  "srth-sync/versionsTitle": "Versions of {repo}",
+  "srth-sync/installBtn": "Install",
+  "srth-sync/rollbackBtn": "Roll back",
+  "srth-sync/installedMark": "installed",
+  "srth-sync/latestMark": "latest",
+  "srth-sync/close": "Close",
+  "srth-sync/newCommit": "New commit on GitHub: \"{message}\" ({sha}){more}",
+  "srth-sync/updateAvailable": "A newer version is available on GitHub: \"{message}\" ({sha}).",
+  "srth-sync/viewVersions": "Versions",
+  "srth-sync/updateNow": "Update",
+  "srth-sync/installing": "Installing... confirm in VS Code.",
+  "srth-sync/installedOk": "Version {label} installed ({changed} files). Reload this addon in chrome://extensions and reload the page, then reload VS Code.",
+  "srth-sync/installedExtOnly": "Version {label} installed in VS Code only ({changed} files). Set \"srth.programFolder\" in VS Code to update this addon too.",
+  "srth-sync/installFailed": "Install failed: {error}",
+  "srth-sync/versionsFailed": "Could not get versions: {error}",
+  "srth-sync/andMore": " and {n} more"
 }

@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), Module = r
 const VM_PATH = process.env.VM_PATH || '/tmp/claude-0/vmtest/node_modules/scratch-vm';
 if (!fs.existsSync(VM_PATH)) { console.log('SKIP: scratch-vm no instalado'); process.exit(0); }
 const VirtualMachine = require(VM_PATH);
+const { start: startGithub, commits: ghCommits, SHA1: GH1, SHA3: GH3 } = require('./fakegithub');
 const core = require('../src/core');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PORT = 18900;
@@ -17,32 +18,40 @@ const PORT = 18900;
   files.set('Sprite1/code.srth', '# mi comentario\nwhen_green_flag_clicked\n    go_to_x(0)y(0)\n');
   core.writeFolder(dir, files);
 
+  // ---- GitHub simulado (2 commits al inicio; el 3.º aparece después)
+  const gh = await startGithub(0, ghCommits.slice(1));
+  process.env.SRTH_API = gh.url;
+  const extTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'srth-ext-')), progTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'srth-prog-')), storeTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'srth-store-'));
+  const gstate = new Map();
+
   // ---- vscode simulado
   const cmds = {}, msgs = [], saveHandlers = [], diagStore = new Map();
   const vscode = {
-    workspace: { workspaceFolders: [{ uri: { fsPath: dir } }], getConfiguration: () => ({ get: k => ({ port: PORT, autoStart: true, autoPush: true, allowedOrigins: ['https://scratch.mit.edu'] })[k] }),
-      onDidSaveTextDocument: f => { saveHandlers.push(f); return { dispose() {} }; }, onDidOpenTextDocument: () => ({}), onDidChangeTextDocument: () => ({}), onDidChangeWorkspaceFolders: () => ({}), textDocuments: [],
+    workspace: { workspaceFolders: [{ uri: { fsPath: dir } }], getConfiguration: () => ({ get: k => ({ port: PORT, autoStart: true, autoPush: true, allowedOrigins: ['https://scratch.mit.edu'], repo: 'JuanCrakYT/Scratch-Conversor', branch: 'main', programFolder: progTmp, checkUpdates: false })[k] }),
+      onDidSaveTextDocument: f => { saveHandlers.push(f); return { dispose() {} }; }, onDidOpenTextDocument: () => ({}), onDidChangeTextDocument: () => ({}), onDidChangeWorkspaceFolders: () => ({}), onDidChangeConfiguration: () => ({}), textDocuments: [],
       createFileSystemWatcher: () => ({ onDidCreate: () => ({}), onDidChange: () => ({}), onDidDelete: () => ({}), dispose() {} }) },
     window: { createOutputChannel: () => ({ appendLine: m => process.env.V && console.log('   [ext]', m), dispose() {} }), createStatusBarItem: () => ({ show() {}, dispose() {} }),
       showInformationMessage: async m => { msgs.push(['info', m]); }, showErrorMessage: async m => { msgs.push(['error', m]); },
-      showWarningMessage: async (m, ...a) => { msgs.push(['warn', m]); return a.find(x => typeof x === 'string'); }, setStatusBarMessage() {} },
-    languages: { createDiagnosticCollection: () => ({ clear: () => diagStore.clear(), set: (u, l) => diagStore.set(u.toString(), l), delete: u => diagStore.delete(u.toString()), dispose() {} }), registerCompletionItemProvider: () => ({}) },
+      showWarningMessage: async (m, ...a) => { msgs.push(['warn', m]); return a.find(x => typeof x === 'string'); }, setStatusBarMessage() {}, withProgress: async (o, fn) => fn(), },
+    ProgressLocation: { Notification: 15 },
+    languages: { createDiagnosticCollection: () => ({ clear: () => diagStore.clear(), set: (u, l) => diagStore.set(u.toString(), l), delete: u => diagStore.delete(u.toString()), dispose() {} }), registerCompletionItemProvider: () => ({}), registerCodeActionsProvider: () => ({}) },
     commands: { registerCommand: (id, fn) => { cmds[id] = fn; return { dispose() {} }; }, executeCommand: async () => {} },
     Uri: { file: p => ({ fsPath: p, toString: () => 'file://' + p }) }, Range: class { constructor(...a) { this.a = a; } },
     Diagnostic: class { constructor(r, m, s) { this.range = r; this.message = m; this.severity = s; } }, DiagnosticSeverity: { Error: 0, Information: 2 },
-    StatusBarAlignment: { Left: 1 }, ThemeColor: class {}, CompletionItemKind: {}, CompletionItem: class {}, SnippetString: class {},
+    StatusBarAlignment: { Left: 1 }, CodeActionKind: { QuickFix: "quickfix" }, CodeAction: class {}, ThemeColor: class {}, CompletionItemKind: {}, CompletionItem: class {}, SnippetString: class {},
   };
   const orig = Module._load;
   Module._load = function (req, ...r) { return req === 'vscode' ? vscode : orig.call(this, req, ...r); };
   const ext = require('../vscode-extension/extension.js');
-  ext.activate({ subscriptions: [] });
+  ext.activate({ subscriptions: [], extensionPath: extTmp, globalStorageUri: { fsPath: storeTmp }, globalState: { get: k => gstate.get(k), update: async (k, v) => gstate.set(k, v) } });
   await sleep(300);
 
   // ---- navegador simulado: VM real + userscript real del addon
   const aDir = path.join(__dirname, '../assets/scratch-addons/addons/srth-sync');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'srth-addon-'));
   fs.writeFileSync(path.join(tmp, 'protocol.mjs'), fs.readFileSync(path.join(aDir, 'protocol.js')));
-  fs.writeFileSync(path.join(tmp, 'userscript.mjs'), fs.readFileSync(path.join(aDir, 'userscript.js'), 'utf8').replace('./protocol.js', './protocol.mjs'));
+  fs.writeFileSync(path.join(tmp, 'debugger-bridge.mjs'), fs.readFileSync(path.join(aDir, 'debugger-bridge.js')));
+  fs.writeFileSync(path.join(tmp, 'userscript.mjs'), fs.readFileSync(path.join(aDir, 'userscript.js'), 'utf8').replace('./protocol.js', './protocol.mjs').replace('./debugger-bridge.js', './debugger-bridge.mjs'));
   const vm = new VirtualMachine();
   await vm.loadProject(core.packFolder(core.readFolder(dir)).sb3);
   // un VM sin navegador no tiene storage: hidratamos los assets como lo haría el editor real
@@ -51,7 +60,9 @@ const PORT = 18900;
       const name = a.md5 || `${a.assetId}.${a.dataFormat}`; a.asset = { assetId: a.assetId, dataFormat: a.dataFormat, data: zip.get(name) }; } }
   vm.start();
   const toasts = [];
-  global.document = { title: 'Scratch', body: { appendChild: e => toasts.push(e.textContent) }, createElement: () => ({ style: {}, append() {}, addEventListener() {}, appendChild() {}, remove() {} }) };
+  const flat = e => (e.textContent || '') + (e.children || []).map(flat).join('|');
+  const mk = () => ({ style: {}, children: [], textContent: '', append(...c) { this.children.push(...c); }, appendChild(c) { this.children.push(c); return c; }, addEventListener() {}, remove() {} });
+  global.document = { title: 'Scratch', body: { appendChild: e => toasts.push(flat(e)) }, createElement: mk, querySelector: () => null };
   const addon = { tab: { editorMode: 'editor', traps: { vm }, waitForElement: () => new Promise(() => {}), displayNoneWhileDisabled() {} },
     settings: { get: k => ({ port: PORT, autoconnect: true })[k], addEventListener() {} }, self: { disabled: false, addEventListener() {} } };
   const mod = await import(path.join(tmp, 'userscript.mjs'));
@@ -126,6 +137,27 @@ const PORT = 18900;
   chk(!/costumes/.test(fs.readFileSync(path.join(dir, 'Sprite1/data.json'), 'utf8')), 'data.json no guarda costumes');
   // hidratar de nuevo para poder exportar
   chk(toasts.some(t => /pulledFull/.test(t)), 'toast de proyecto completo');
+
+  console.log('9) Actualizaciones de GitHub: aviso de commit, versiones, instalar y retroceder');
+  await cmds['srth.checkUpdates'](); await sleep(200);
+  chk(!toasts.some(t => /newCommit/.test(t)), 'primera consulta: no avisa (solo registra la última versión vista)');
+  gh.state.commits.unshift(ghCommits[0]);
+  await cmds['srth.checkUpdates'](); await sleep(500);
+  chk(toasts.some(t => /newCommit/.test(t)), 'commit nuevo en GitHub -> aviso en el navegador');
+  chk(msgs.some(m => /Nuevo commit/.test(m[1])), 'commit nuevo -> aviso en VS Code');
+  const V = globalThis.__srthSyncVersions;
+  const vi = await V.rpc('versions', {});
+  chk(vi.commits.length === 3 && vi.latest.sha === GH3 && vi.installed === null, 'el navegador pide la lista de versiones');
+  await V.installVersion(GH1); await sleep(300);
+  chk(fs.readFileSync(path.join(extTmp, 'extension.js'), 'utf8') === '// v1' && fs.existsSync(path.join(progTmp, 'src/core/old.js')), 'instalar desde el navegador (confirma VS Code) actualiza extensión y programa');
+  chk(toasts.some(t => /installedOk/.test(t)), 'el navegador avisa del resultado');
+  await V.installVersion(GH3); await sleep(300);
+  const vi2 = await V.rpc('versions', {});
+  chk(vi2.installed === GH3 && fs.readFileSync(path.join(extTmp, 'extension.js'), 'utf8') === '// v3', 'actualiza a la última');
+  await V.installVersion(GH1); await sleep(300);
+  chk(fs.readFileSync(path.join(extTmp, 'extension.js'), 'utf8') === '// v1' && !fs.existsSync(path.join(progTmp, 'src/core/new.js')), 'retroceder a una versión anterior');
+  chk(fs.existsSync(path.join(storeTmp, 'backups')) && fs.readdirSync(path.join(storeTmp, 'backups')).length >= 2, 'quedan copias de seguridad');
+  gh.close();
 
   console.log('6) Exportar .sb3 desde la carpeta');
   chk(!!core.packFolder(core.readFolder(dir)).sb3.length, 'packFolder OK tras todos los cambios');

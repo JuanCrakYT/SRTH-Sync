@@ -13,6 +13,8 @@ const USAGE = `Scratch Conversor (.srth)
   pack   <carpeta> [salida.sb3]    Compila la carpeta y genera un .sb3
   check  <carpeta>                 Compila y muestra errores de sintaxis (sin generar nada)
   new    <carpeta>                 Crea un proyecto nuevo con la estructura estándar
+  versions                         Lista los últimos commits de GitHub (versiones) y marca la instalada
+  update [sha|latest]              Instala una versión (sin argumento = la última; un commit anterior = retroceder)
   serve  <carpeta> [--port N] [--watch] [--pull]
                                    Servidor localhost para el addon del navegador
                                      --pull   al conectar, trae el proyecto del navegador a la carpeta
@@ -28,6 +30,7 @@ async function main(argv) {
       const out = pos[1] || path.basename(pos[0]).replace(/\.sb3$/i, '');
       if (fs.existsSync(out) && fs.readdirSync(out).length) die(`la carpeta "${out}" ya existe y no está vacía`);
       const { files, warnings } = core.unpackSb3(fs.readFileSync(pos[0]));
+      core.addDocs(files);
       writeFolder(out, files);
       warnings.forEach(w => console.warn('aviso: ' + w));
       console.log(`✔ ${files.size} archivos escritos en ${out}/`);
@@ -51,8 +54,25 @@ async function main(argv) {
     case 'new': {
       if (!pos[0]) die('falta el nombre de la carpeta');
       if (fs.existsSync(pos[0]) && fs.readdirSync(pos[0]).length) die('la carpeta ya existe y no está vacía');
-      writeFolder(pos[0], newProject());
+      writeFolder(pos[0], core.addDocs(newProject()));
       console.log(`✔ proyecto creado en ${pos[0]}/`);
+      break;
+    }
+    case 'versions': case 'update': {
+      const U = core.updater, root = path.join(__dirname, '..');
+      const repo = process.env.SRTH_REPO || U.DEFAULT_REPO, api = process.env.SRTH_API || U.DEFAULT_API;
+      const stateFile = path.join(root, '.srth-state.json');
+      const { commits } = await U.listCommits(repo, { api });
+      const cur = U.installedSha(stateFile);
+      if (cmd === 'versions') {
+        for (const c of commits) console.log(`${c.sha === cur ? '*' : ' '} ${c.short}  ${(c.date || '').slice(0, 10)}  ${c.message}`);
+        console.log(cur ? `(* = instalada)` : '(no hay versión instalada registrada)');
+        break;
+      }
+      const want = !pos[0] || pos[0] === 'latest' ? commits[0] : commits.find(c => c.sha.startsWith(pos[0]));
+      if (!want) die(`no encuentro la versión "${pos[0]}" entre los últimos commits (usa "versions")`);
+      const r = await U.install(repo, want.sha, { api, programDir: root, extensionDir: path.join(root, 'vscode-extension'), backupDir: path.join(root, '.srth-backups'), stateFile, message: want.message });
+      console.log(`✔ versión ${want.short} "${want.message}" instalada: ${r.changed} archivos cambiados, ${r.removed} borrados${r.backup ? '\n  copia de seguridad: ' + r.backup : ''}`);
       break;
     }
     case 'serve': {
@@ -72,7 +92,7 @@ async function main(argv) {
       };
       srv.on('hello', async h => {
         console.log(`✔ navegador conectado (${h.client || '?'} v${h.version || '?'})`);
-        if (flags.pull) { try { const { files } = core.unpackSb3(await srv.pullSb3()); writeFolder(pos[0], files); console.log('← proyecto traído del navegador'); } catch (e) { console.error('✖ ' + e.message); } }
+        if (flags.pull) { try { const { files } = core.unpackSb3(await srv.pullSb3()); writeFolder(pos[0], files); core.syncDocs(pos[0]); console.log('← proyecto traído del navegador'); } catch (e) { console.error('✖ ' + e.message); } }
       });
       srv.on('disconnect', () => console.log('navegador desconectado'));
       if (flags.watch) {

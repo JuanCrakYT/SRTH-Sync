@@ -103,9 +103,9 @@ function tokenize(s, line) {
         } else if (d === '(' || d === '[') {
           const e = readGroup(s, j, line);
           segs.push({ t: 'g', br: d, s: s.slice(j + 1, e - 1) }); j = e;
-        } else if (isWord(d) || (d === '>' && s[j - 1] === '_') || d === '-' && false) {
+        } else if (isWord(d) || ((d === '>' || d === '<') && s[j - 1] === '_') || d === '-' && false) {
           let k = j;
-          while (k < s.length && (isWord(s[k]) || (s[k] === '>' && s[k - 1] === '_'))) k++;
+          while (k < s.length && (isWord(s[k]) || ((s[k] === '>' || s[k] === '<') && s[k - 1] === '_'))) k++;
           segs.push({ t: 'w', s: s.slice(j, k) }); j = k;
         } else break;
       }
@@ -177,13 +177,28 @@ function parseExpr(s, line) {
 }
 
 // ---- líneas e indentación ----
+// Normaliza nombres de extensión con ":" y el prefijo "categoria;" fuera de las cadenas:
+//   micro:bit.xxx -> micro_bit.xxx ; wedo_2:0.xxx -> wedo_2_0.xxx ; var;set(i)to(0) -> var.set(i)to(0)
+function fixExt(code) {
+  if (!/[:;]/.test(code)) return code;
+  let out = '', i = 0;
+  while (i < code.length) {
+    const c = code[i];
+    if (c === '"' || c === "'") { let j = i + 1; while (j < code.length && code[j] !== c) j += code[j] === '\\' ? 2 : 1; out += code.slice(i, j + 1); i = j + 1; continue; }
+    let j = i; while (j < code.length && code[j] !== '"' && code[j] !== "'") j++;
+    out += code.slice(i, j).replace(/(^|[^A-Za-z0-9_])micro:bit(?=[.;])/g, '$1micro_bit').replace(/(^|[^A-Za-z0-9_])wedo_2:0(?=[.;])/g, '$1wedo_2_0')
+      .replace(/(^|[^A-Za-z0-9_.])([A-Za-z][A-Za-z0-9_]*);(?=[A-Za-z_\[(])/g, '$1$2.');
+    i = j;
+  }
+  return out;
+}
 function readLines(src) {
   const lines = [];
   src.replace(/\r\n?/g, '\n').split('\n').forEach((raw, i) => {
     const noTab = raw.replace(/^[ \t]*/, m => m.replace(/\t/g, '    '));
     const sc = splitComment(noTab);
     const indent = /^ */.exec(noTab)[0].length;
-    const text = sc.code.trim();
+    const text = fixExt(sc.code.trim());
     const comment = sc.comment !== null ? unescapeComment(sc.comment) : null;
     lines.push({ indent, text, comment, line: i + 1, blank: text === '' && comment === null, commentOnly: text === '' && comment !== null });
   });

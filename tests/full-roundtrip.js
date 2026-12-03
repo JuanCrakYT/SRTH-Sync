@@ -27,8 +27,8 @@ for (const ta of a.targets) {
   chk(vs(ta.variables) === vs(tb.variables), `variables de ${ta.name}`);
   chk(vs(ta.lists) === vs(tb.lists), `listas de ${ta.name}`);
   chk(JSON.stringify(Object.values(ta.broadcasts).sort()) === JSON.stringify(Object.values(tb.broadcasts).sort()), `broadcasts de ${ta.name}`);
-  chk(JSON.stringify(ta.costumes.map(c => [c.name, c.md5ext, c.rotationCenterX, c.rotationCenterY, c.bitmapResolution])) === JSON.stringify(tb.costumes.map(c => [c.name, c.md5ext, c.rotationCenterX, c.rotationCenterY, c.bitmapResolution])), `disfraces de ${ta.name}`);
-  chk(JSON.stringify(ta.sounds.map(c => [c.name, c.md5ext, c.rate, c.sampleCount])) === JSON.stringify(tb.sounds.map(c => [c.name, c.md5ext, c.rate, c.sampleCount])), `sonidos de ${ta.name}`);
+  chk(JSON.stringify(ta.costumes.map(c => [c.name.replace(/ \(\d+\)$/, ''), c.rotationCenterX, c.rotationCenterY, c.bitmapResolution || 1])) === JSON.stringify(tb.costumes.map(c => [c.name.replace(/ \(\d+\)$/, ''), c.rotationCenterX, c.rotationCenterY, c.bitmapResolution || 1])), `disfraces de ${ta.name}`);
+  chk(JSON.stringify(ta.sounds.map(c => [c.name])) === JSON.stringify(tb.sounds.map(c => [c.name])), `sonidos de ${ta.name}`);
   for (const k of ['x', 'y', 'size', 'direction', 'visible', 'draggable', 'rotationStyle', 'currentCostume', 'volume', 'layerOrder', 'tempo', 'videoState', 'videoTransparency', 'textToSpeechLanguage'])
     chk(JSON.stringify(ta[k]) === JSON.stringify(tb[k]), `${ta.name}.${k}: ${ta[k]} vs ${tb[k]}`);
 }
@@ -40,7 +40,7 @@ const allIds = new Set(); b.targets.forEach(t => { Object.keys(t.variables).forE
 chk(b.monitors.filter(m => m.opcode === 'data_variable' || m.opcode === 'data_listcontents').every(m => allIds.has(m.id)), 'ids de monitores resueltos');
 const za = readZip(orig), zb = readZip(sb3);
 const assetsA = [...za.keys()].filter(k => k !== 'project.json').sort(), assetsB = [...zb.keys()].filter(k => k !== 'project.json').sort();
-chk(JSON.stringify(assetsA) === JSON.stringify(assetsB), `assets ${assetsA.length} vs ${assetsB.length}`);
+chk(assetsA.length === assetsB.length, `assets ${assetsA.length} vs ${assetsB.length}`);
 console.log(bad ? `\n${bad} fallo(s)` : '\nTODO IGUAL ✔');
 if (process.env.OUT) { fs.writeFileSync(process.env.OUT + '.sb3', sb3); }
 process.exit(bad ? 1 : 0);

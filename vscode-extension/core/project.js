@@ -5,7 +5,7 @@ const { readZip, writeZip } = require('./zip');
 const sb3 = require('./sb3');
 const { decompile } = require('./decompiler');
 const { compileTarget } = require('./compiler');
-const { detectAssets, makeSidecar, SIDECAR } = require('./assets');
+const { detectAssets, embedCostume, fileNames, encodeName, SIDECAR } = require('./assets');
 
 const md5 = b => crypto.createHash('md5').update(b).digest('hex');
 const hashId = (...a) => 'v_' + crypto.createHash('sha1').update(a.join('\u0001')).digest('hex').slice(0, 16);
@@ -52,21 +52,21 @@ function unpackProject(proj, getAsset) {
     dec.warnings.forEach(w => warnings.push(`${t.name}: ${w}`));
     files.set(prefix + (t.isStage ? 'stage.srth' : 'code.srth'), dec.text);
     const used = new Set(['code.srth', 'data.json', 'stage.srth', SIDECAR]);
-    const costumes = (t.costumes || []).map(c => {
-      const data = getAsset(c.md5ext || `${c.assetId}.${c.dataFormat}`);
-      const file = uniq(used, sanitize(c.name), '.' + c.dataFormat);
-      if (data) files.set(prefix + file, data); else warnings.push(`${t.name}: falta el asset del disfraz "${c.name}"`);
-      const o = { name: c.name, file };
-      if (c.bitmapResolution !== undefined) o.bitmapResolution = c.bitmapResolution;
-      o.rotationCenterX = c.rotationCenterX; o.rotationCenterY = c.rotationCenterY;
-      return o;
-    });
-    const sounds = (t.sounds || []).map(s => {
-      const data = getAsset(s.md5ext || `${s.assetId}.${s.dataFormat}`);
-      const file = uniq(used, sanitize(s.name), '.' + s.dataFormat);
-      if (data) files.set(prefix + file, data); else warnings.push(`${t.name}: falta el asset del sonido "${s.name}"`);
-      return { name: s.name, file, rate: s.rate, sampleCount: s.sampleCount };
-    });
+    // los archivos se detectan solos al leer la carpeta: nombre = archivo, orden natural (o prefijo `[n] `),
+    // centro de rotación / resolución dentro del propio archivo. No se escribe ningún JSON para ellos.
+    const place = (items, isCostume) => {
+      const stems = new Set(), names = items.map(c => { let n = sanitize(encodeName(c.name)), k = 2; const b = n; while (stems.has(n.toLowerCase())) { n = `${b} (${k++})`; warnings.push(`${t.name}: "${c.name}" choca con otro nombre sin distinguir mayúsculas; el archivo se llamará "${n}" y el nombre cambiará al volver a empaquetar`); } stems.add(n.toLowerCase()); return n; });
+      const files2 = fileNames(names);
+      items.forEach((c, i) => {
+        const ext = c.dataFormat;
+        let data = getAsset(c.md5ext || `${c.assetId}.${c.dataFormat}`);
+        const file = uniq(used, files2[i].replace(/\.+$/, ''), '.' + ext);
+        if (!data) { warnings.push(`${t.name}: falta el asset ${isCostume ? 'del disfraz' : 'del sonido'} "${c.name}"`); return; }
+        if (isCostume) data = embedCostume(data, ext, c.rotationCenterX, c.rotationCenterY, c.bitmapResolution);
+        files.set(prefix + file, data);
+      });
+    };
+    place(t.costumes || [], true); place(t.sounds || [], false);
     const vars = {}, cloud = [];
     for (const v of Object.values(t.variables || {})) { vars[v[0]] = v[1]; if (v[2]) cloud.push(v[0]); }
     const lists = {};
@@ -81,8 +81,6 @@ function unpackProject(proj, getAsset) {
     }
     d.variables = vars; if (cloud.length) d.cloud_variables = cloud;
     d.lists = lists;
-    const side = makeSidecar(costumes, sounds, f => files.get(prefix + f));
-    if (side) files.set(prefix + SIDECAR, json(side));
     if (t.isStage) {
       d.broadcasts = Object.values(t.broadcasts || {});
       d.extensions = proj.extensions || [];
@@ -146,7 +144,7 @@ function compileProject(files, opts = {}) {
     }
     const res = compileTarget(src, {
       name, isStage: t.isStage, vars: t.isStage ? gVars : lv, lists: t.isStage ? gLists : ll,
-      globalVars: t.isStage ? gVars : gVars, globalLists: t.isStage ? gLists : gLists, broadcasts, idFor, autoDeclare: opts.autoDeclare !== false, salt: 't' + results.length + '_',
+      globalVars: t.isStage ? gVars : gVars, globalLists: t.isStage ? gLists : gLists, broadcasts, idFor, autoDeclare: opts.autoDeclare !== false, unofficial: !!(t.data && (t.data.unofficial_functions || t.data.ignore_unknown_blocks)), salt: 't' + results.length + '_',
     });
     // compileTarget para Stage: vars === globalVars (mismo objeto); para sprites, lookups caen a globales
     res.errors.forEach(e => errors.push({ target: name, file: t.codePath, ...e }));

@@ -2,12 +2,16 @@
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const core = require('./core');
 const { LinkServer } = require('./server/link');
 const { buildApplyPayload } = require('./core/livepayload');
+const updater = require('./core/updater');
 const B = core.blocks;
 
-let server = null, root = null, status, diag, out;
+let server = null, root = null, status, diag, out, dbgStatus;
+const dbg = require('./debugger-panel');
+let ctxRef = null, upd = { commits: [], etag: null, at: 0, error: null }, updTimer = null;
 let assetsDirty = false, lastPush = 0, browserDirty = false, pushTimer = null, hello = null;
 
 const cfg = () => vscode.workspace.getConfiguration('srth');
@@ -40,19 +44,25 @@ async function startServer(silent) {
   const s = new LinkServer({ port: cfg().get('port'), allowedOrigins: cfg().get('allowedOrigins'), provider: {
     // "Pull from VS Code" pedido desde el navegador (addon)
     code: async () => { if (!root) throw new Error('VS Code no tiene un proyecto .srth abierto'); const p = buildApplyPayload(core.readFolder(root)); lastPush = Date.now(); return p; },
+    // actualizaciones desde el navegador
+    versions: async () => versionsInfo(true),
+    install: async a => installVersion(String(a.sha || ''), true),
     full: async () => { if (!root) throw new Error('VS Code no tiene un proyecto .srth abierto'); const r = core.packFolder(core.readFolder(root)); lastPush = Date.now(); return r.sb3; },
   } });
   s.on('pull', m => { log(`el navegador pidió Pull from VS Code (${m === 'full' ? 'proyecto completo' : 'código'})`); lastPush = Date.now(); });
   try { await s.start(); } catch (e) { vscode.window.showErrorMessage(`No se pudo iniciar el servidor en el puerto ${s.port}: ${e.message}`); return; }
   server = s;
   global.__srv = s;
-  s.on('hello', async h => { hello = h; log(`navegador conectado (${h.client} v${h.version})`); browserDirty = false; updateStatus();
+  s.on('hello', async (h, c) => { hello = h; versionsInfo(false).then(v => s.notify({ kind: 'status', installed: v.installed, latest: v.latest, behind: v.behind, repo: v.repo }, c)).catch(() => {});
+    log(`navegador conectado (${h.client} v${h.version})`); browserDirty = false; updateStatus();
     if (!root) {
       const a = await vscode.window.showInformationMessage('Navegador conectado, pero no hay un proyecto .srth abierto. ¿Traer el proyecto del navegador a una carpeta?', 'Traer', 'No');
       if (a === 'Traer') await pull(true);
     } else if (cfg().get('autoPush') && !browserDirty) { /* no se envía nada solo al conectar: evita pisar el navegador */ }
   });
   s.on('disconnect', () => { log('navegador desconectado'); updateStatus(); });
+  s.on('dbg', m => dbg.onBrowserMessage(m));
+  s.on('hello', () => dbg.onBrowserConnected());
   s.on('changed', () => { if (Date.now() - lastPush > 4000) { browserDirty = true; updateStatus(); } });
   log(`servidor en ws://127.0.0.1:${s.port}`);
   updateStatus();
@@ -127,6 +137,33 @@ async function pushFull() {
   try { const { sb3 } = core.packFolder(core.readFolder(root)); lastPush = Date.now(); await server.loadProject(sb3); lastPush = Date.now(); assetsDirty = false; updateStatus(); vscode.window.showInformationMessage('Proyecto recargado en el navegador (disfraces y sonidos detectados en las carpetas).'); }
   catch (e) { if (e.details) publish(e.details, true); vscode.window.showErrorMessage(e.message.split('\n')[0]); }
 }
+// Muestra los archivos que cambiaría un Pull from Browser (diff nativo de VS Code) y deja aplicar o cancelar.
+async function reviewPullDiff(old, write) {
+  const text = k => /\.(srth|json|md|txt)$/i.test(k);
+  const changed = [];
+  for (const [k, v] of write) {
+    const cur = old.get(k);
+    if (cur && Buffer.from(cur).equals(Buffer.from(v))) continue;
+    changed.push({ k, isNew: !cur, bin: !text(k) });
+  }
+  if (!changed.length) return true;
+  const tmp = path.join(os.tmpdir(), 'srth-pull-' + Date.now());
+  const put = (sub, k, buf) => { const f = path.join(tmp, sub, ...k.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); return vscode.Uri.file(f); };
+  try {
+    for (;;) {
+      const items = [{ label: '$(check) Aplicar los ' + changed.length + ' cambio(s)', act: 'ok' }, { label: '$(x) Cancelar', act: 'no' },
+        ...changed.map(c => ({ label: (c.isNew ? '$(diff-added) ' : '$(diff-modified) ') + c.k, description: c.isNew ? 'nuevo' : c.bin ? 'binario (se reemplaza)' : 'modificado', c }))];
+      const pick = await vscode.window.showQuickPick(items, { placeHolder: 'Pull from Browser: elige un archivo para ver el diff (Local ↔ Navegador)', ignoreFocusOut: true });
+      if (!pick || pick.act === 'no') return false;
+      if (pick.act === 'ok') return true;
+      const c = pick.c;
+      if (c.bin) { vscode.window.showInformationMessage(`${c.k}: archivo binario, no hay diff de texto.`); continue; }
+      const left = c.isNew ? put('local', c.k, '') : put('local', c.k, old.get(c.k));
+      const right = put('navegador', c.k, write.get(c.k));
+      await vscode.commands.executeCommand('vscode.diff', left, right, `${c.k}  (Local ↔ Navegador)`);
+    }
+  } finally { setTimeout(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} }, 600000); }
+}
 async function pull(askFolder) {
   if (!server || !server.connected) return vscode.window.showWarningMessage('No hay navegador conectado.');
   let target = root;
@@ -141,7 +178,9 @@ async function pull(askFolder) {
     const { files, warnings } = core.unpackSb3(await server.pullSb3());
     const old = fs.existsSync(path.join(target, 'data.json')) ? core.readFolder(target) : new Map();
     const { write, kept } = core.mergePull(old, files);
+    if (cfg().get('diffOnPull') && old.size && !(await reviewPullDiff(old, write))) { vscode.window.showInformationMessage('Pull cancelado: no se cambió ningún archivo.'); return; }
     core.writeFolder(target, write);
+    core.syncDocs(target);
     warnings.forEach(w => log('aviso: ' + w));
     browserDirty = false; updateStatus();
     log(`pull: ${write.size} archivo(s) escritos, ${kept.length} de código sin cambios`);
@@ -150,20 +189,37 @@ async function pull(askFolder) {
   } catch (e) { vscode.window.showErrorMessage('No se pudo traer el proyecto: ' + e.message); }
 }
 
+// ---------- bloques no reconocidos ----------
+/** Activa/desactiva en el data.json del objeto activo "unofficial_functions": los bloques que no existen en Scratch pasan a ser funciones no oficiales (sin error). */
+async function toggleUnofficial(uri, forceOn) {
+  const ed = vscode.window.activeTextEditor;
+  const f = uri && uri.fsPath ? uri.fsPath : ed && ed.document.fileName;
+  if (!root || !f || !inProject(f)) return vscode.window.showWarningMessage('Abre un archivo .srth del proyecto.');
+  const dj = path.join(path.dirname(f), 'data.json');
+  if (!fs.existsSync(dj)) return vscode.window.showWarningMessage('Este archivo no tiene un data.json al lado (no es un objeto).');
+  const d = JSON.parse(fs.readFileSync(dj, 'utf8'));
+  const on = forceOn === true ? true : !d.unofficial_functions;
+  if (on) d.unofficial_functions = true; else delete d.unofficial_functions;
+  delete d.ignore_unknown_blocks;
+  fs.writeFileSync(dj, JSON.stringify(d, null, 4) + '\n');
+  vscode.window.showInformationMessage(on ? `"${d.name || 'objeto'}": los bloques no reconocidos se guardan como funciones no oficiales (sin errores).` : `"${d.name || 'objeto'}": los bloques no reconocidos vuelven a marcarse como error.`);
+  const doc = vscode.workspace.textDocuments.find(x => x.uri.fsPath === f); if (doc) checkDocument(doc);
+}
+
 // ---------- otros comandos ----------
 async function newProject() {
   const pick = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Carpeta destino (vacía)' });
   if (!pick) return;
   const dir = pick[0].fsPath;
   if (fs.readdirSync(dir).length) return vscode.window.showErrorMessage('La carpeta debe estar vacía.');
-  core.writeFolder(dir, core.template.newProject());
+  core.writeFolder(dir, core.addDocs(core.template.newProject()));
   await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir));
 }
 async function importSb3() {
   const f = await vscode.window.showOpenDialog({ filters: { Scratch: ['sb3'] }, canSelectMany: false }); if (!f) return;
   const d = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Carpeta destino (vacía)' }); if (!d) return;
   if (fs.readdirSync(d[0].fsPath).length) return vscode.window.showErrorMessage('La carpeta destino debe estar vacía.');
-  try { const { files, warnings } = core.unpackSb3(fs.readFileSync(f[0].fsPath)); core.writeFolder(d[0].fsPath, files); warnings.forEach(w => log('aviso: ' + w)); await vscode.commands.executeCommand('vscode.openFolder', d[0]); }
+  try { const { files, warnings } = core.unpackSb3(fs.readFileSync(f[0].fsPath)); core.writeFolder(d[0].fsPath, core.addDocs(files)); warnings.forEach(w => log('aviso: ' + w)); await vscode.commands.executeCommand('vscode.openFolder', d[0]); }
   catch (e) { vscode.window.showErrorMessage(e.message); }
 }
 async function exportSb3() {
@@ -178,8 +234,76 @@ function checkProject() {
   publish(cp.errors, true);
   vscode.window.showInformationMessage(cp.errors.length ? `${cp.errors.length} error(es). Revisa el panel Problemas.` : `Sin errores (${cp.results.length} objetos).`);
 }
+// ---------- actualizaciones (GitHub) ----------
+const repoName = () => cfg().get('repo') || updater.DEFAULT_REPO;
+const stateFile = () => path.join(ctxRef.globalStorageUri.fsPath, 'installed.json');
+const instSha = () => updater.installedSha(stateFile());
+async function fetchCommits(force) {
+  if (!force && upd.commits.length && Date.now() - upd.at < 60000) return upd.commits;
+  try {
+    const r = await updater.listCommits(repoName(), { branch: cfg().get('branch') || undefined, etag: upd.etag });
+    if (!r.notModified) { upd.commits = r.commits; upd.etag = r.etag; }
+    upd.at = Date.now(); upd.error = null;
+  } catch (e) { upd.error = e.message; if (!upd.commits.length) throw e; }
+  return upd.commits;
+}
+async function versionsInfo(force) {
+  const commits = await fetchCommits(force);
+  const installed = instSha(), latest = commits[0] || null;
+  const idx = installed ? commits.findIndex(c => c.sha === installed) : -1;
+  return { repo: repoName(), installed, latest, behind: idx >= 0 ? idx : (installed && latest && installed !== latest.sha ? null : 0), commits };
+}
+async function checkUpdates(manual) {
+  let v;
+  try { v = await versionsInfo(true); } catch (e) { if (manual) vscode.window.showWarningMessage('No se pudo consultar GitHub: ' + e.message); log('actualizaciones: ' + e.message); return; }
+  if (!v.latest) return;
+  const seen = ctxRef.globalState.get('srth.lastSeen');
+  let fresh = [];
+  if (seen && seen !== v.latest.sha) { const i = v.commits.findIndex(c => c.sha === seen); fresh = i >= 0 ? v.commits.slice(0, i) : v.commits.slice(0, 1); }
+  await ctxRef.globalState.update('srth.lastSeen', v.latest.sha);
+  if (fresh.length) {
+    log(`commit nuevo en GitHub: ${fresh.map(c => c.short + ' ' + c.message).join(' | ')}`);
+    if (server) server.notify({ kind: 'commit', commits: fresh, latest: v.latest, installed: v.installed, repo: v.repo });
+    const a = await vscode.window.showInformationMessage(`Nuevo commit en ${v.repo}: "${fresh[0].message}" (${fresh[0].short})${fresh.length > 1 ? ` y ${fresh.length - 1} más` : ''}.`, 'Actualizar', 'Ver versiones', 'Ignorar');
+    if (a === 'Actualizar') installVersion(v.latest.sha, false);
+    else if (a === 'Ver versiones') showVersions();
+  } else if (manual) {
+    const same = v.installed === v.latest.sha;
+    const a = await vscode.window.showInformationMessage(same ? `Estás en la última versión (${v.latest.short}: ${v.latest.message}).` : `Última versión en GitHub: ${v.latest.short} "${v.latest.message}". ${v.installed ? 'Instalada: ' + v.installed.slice(0, 7) : 'No hay versión instalada registrada.'}`, ...(same ? ['Ver versiones'] : ['Actualizar', 'Ver versiones']));
+    if (a === 'Actualizar') installVersion(v.latest.sha, false); else if (a === 'Ver versiones') showVersions();
+  }
+}
+async function installVersion(sha, fromBrowser) {
+  if (!updater.SHA_RE.test(sha)) throw new Error('versión inválida');
+  const commits = upd.commits, c = commits.find(x => x.sha === sha), cur = instSha();
+  const older = c && cur && commits.findIndex(x => x.sha === cur) >= 0 && commits.findIndex(x => x.sha === sha) > commits.findIndex(x => x.sha === cur);
+  const label = c ? `${c.short} "${c.message}"` : sha.slice(0, 7);
+  const ok = await vscode.window.showWarningMessage(`${older ? 'Retroceder' : 'Instalar'} la versión ${label}? Se reemplazan los archivos de la extensión${cfg().get('programFolder') ? ' y de la carpeta del programa' : ''} (se guarda una copia de seguridad).${fromBrowser ? ' (pedido desde el navegador)' : ''}`, { modal: true }, 'Instalar');
+  if (ok !== 'Instalar') throw new Error('Cancelado en VS Code');
+  const programDir = (cfg().get('programFolder') || '').trim() || null;
+  const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Instalando ${label}...` }, () => updater.install(repoName(), sha, { programDir, extensionDir: ctxRef.extensionPath, backupDir: path.join(ctxRef.globalStorageUri.fsPath, 'backups'), stateFile: stateFile(), message: c && c.message }));
+  log(`versión ${label} instalada: ${r.changed} archivos cambiados, ${r.removed} borrados, copia: ${r.backup || '—'}`);
+  await ctxRef.globalState.update('srth.lastSeen', (upd.commits[0] || {}).sha || sha);
+  if (server) server.notify({ kind: 'installed', sha, label, changed: r.changed, programDir: !!programDir });
+  vscode.window.showInformationMessage(`Versión ${label} instalada (${r.changed} archivos). Recarga VS Code para usarla${programDir ? ' y recarga el addon en chrome://extensions' : ''}.`, 'Recargar VS Code').then(a => { if (a) vscode.commands.executeCommand('workbench.action.reloadWindow'); });
+  return { sha, label, changed: r.changed, programDir: !!programDir };
+}
+async function showVersions() {
+  let v;
+  try { v = await versionsInfo(true); } catch (e) { return vscode.window.showWarningMessage('No se pudo consultar GitHub: ' + e.message); }
+  const pick = await vscode.window.showQuickPick(v.commits.map(c => ({ label: `${c.sha === v.installed ? '$(check) ' : ''}${c.short}  ${c.message}`, description: `${c.sha === v.latest.sha ? '(última) ' : ''}${c.sha === v.installed ? '(instalada) ' : ''}${(c.date || '').slice(0, 10)} · ${c.author}`, detail: c.body ? c.body.split('\n')[0] : undefined, sha: c.sha })), { placeHolder: 'Elige una versión para instalar (las anteriores a la instalada = retroceder)' });
+  if (pick) { try { await installVersion(pick.sha, false); } catch (e) { vscode.window.showWarningMessage(e.message); } }
+}
+function startUpdatePolling() {
+  clearInterval(updTimer);
+  if (!cfg().get('checkUpdates')) return;
+  const min = Math.max(5, Number(cfg().get('updateCheckMinutes')) || 10);
+  setTimeout(() => checkUpdates(false), 5000);
+  updTimer = setInterval(() => checkUpdates(false), min * 60000);
+}
+
 async function menu() {
-  const items = [['Start Server', 'srth.startServer'], ['Stop Server', 'srth.stopServer'], ['Push to Browser', 'srth.push'], ['Pull from Browser', 'srth.pull'], ['Green Flag', 'srth.greenFlag'], ['Stop All', 'srth.stopAll'], ['Check Project', 'srth.check'], ['Export .sb3', 'srth.exportSb3']];
+  const items = [['Start Server', 'srth.startServer'], ['Stop Server', 'srth.stopServer'], ['Push to Browser', 'srth.push'], ['Pull from Browser', 'srth.pull'], ['Green Flag', 'srth.greenFlag'], ['Stop All', 'srth.stopAll'], ['Check Project', 'srth.check'], ['Ignore unrecognized blocks (toggle, this object)', 'srth.toggleUnofficial'], ['Export .sb3', 'srth.exportSb3'], ['Check for Updates', 'srth.checkUpdates'], ['Versions (install / roll back)', 'srth.versions']];
   const p = await vscode.window.showQuickPick(items.map(i => i[0]), { placeHolder: 'Scratch SRTH' });
   if (p) vscode.commands.executeCommand(items.find(i => i[0] === p)[1]);
 }
@@ -187,7 +311,15 @@ async function menu() {
 // ---------- autocompletado ----------
 function snippetOf(d) {
   let i = 1;
-  return d.parts.map(p => p.slot ? `${p.br}\${${i++}:${p.name.toLowerCase()}}${p.br === '(' ? ')' : ']'}` : p.s.replace(/[$}\\]/g, '\\$&')).join('');
+  const esc = o => o.replace(/[$}\\,|]/g, '\\$&');
+  return d.parts.map(p => {
+    if (!p.slot) return p.s.replace(/[$}\\]/g, '\\$&');
+    const opts = /^[@$]/.test(p.type || '') ? core.extensions.menuOptions(p.type.slice(1)) : [];
+    const close = p.br === '(' ? ')' : ']';
+    // menús de extensiones: lista de opciones exactas para elegir
+    if (opts.length) return `${p.br}\${${i++}|${opts.map(esc).join(',')}|}${close}`;
+    return `${p.br}\${${i++}:${p.name.toLowerCase()}}${close}`;
+  }).join('');
 }
 function completion() {
   return {
@@ -221,10 +353,14 @@ function completion() {
 }
 
 function activate(ctx) {
+  ctxRef = ctx;
   out = vscode.window.createOutputChannel('Scratch SRTH');
   diag = vscode.languages.createDiagnosticCollection('srth');
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
   status.command = 'srth.menu';
+  dbgStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 49);
+  dbgStatus.command = 'srth.debugger'; dbgStatus.tooltip = 'Abrir el depurador de Scratch (datos del addon debugger)';
+  dbg.init(ctx, () => server, dbgStatus); dbg.refreshStatus(); dbgStatus.show(); ctx.subscriptions.push(dbgStatus);
   root = findRoot();
   const reg = (id, fn) => ctx.subscriptions.push(vscode.commands.registerCommand(id, fn));
   reg('srth.startServer', () => startServer(false)); reg('srth.stopServer', stopServer);
@@ -232,8 +368,19 @@ function activate(ctx) {
   reg('srth.greenFlag', async () => { try { await server.greenFlag(); } catch (e) { vscode.window.showWarningMessage(e.message); } });
   reg('srth.stopAll', async () => { try { await server.stopAll(); } catch (e) { vscode.window.showWarningMessage(e.message); } });
   reg('srth.check', checkProject); reg('srth.newProject', newProject); reg('srth.importSb3', importSb3); reg('srth.exportSb3', exportSb3); reg('srth.menu', menu);
+  reg('srth.toggleUnofficial', toggleUnofficial);
+  reg('srth.debugger', () => dbg.open());
+  reg('srth.checkUpdates', () => checkUpdates(true)); reg('srth.versions', showVersions);
+  startUpdatePolling();
+  ctx.subscriptions.push(vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('srth.checkUpdates') || e.affectsConfiguration('srth.updateCheckMinutes')) startUpdatePolling(); }), { dispose: () => clearInterval(updTimer) });
   ctx.subscriptions.push(status, diag, out,
     vscode.languages.registerCompletionItemProvider('srth', completion(), '.', '_'),
+    vscode.languages.registerCodeActionsProvider('srth', { provideCodeActions(doc, range, c) {
+      const hit = c.diagnostics.find(d => d.source === 'srth' && /desconocid|unknown|no se reconoce/i.test(d.message));
+      if (!hit) return [];
+      const a = new vscode.CodeAction('Ignorar bloques no reconocidos en este objeto (funciones no oficiales)', vscode.CodeActionKind.QuickFix);
+      a.command = { command: 'srth.toggleUnofficial', title: 'Ignorar bloques no reconocidos', arguments: [doc.uri, true] }; a.diagnostics = [hit]; a.isPreferred = false; return [a];
+    } }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
     vscode.workspace.onDidSaveTextDocument(doc => {
       if (!root || !inProject(doc.uri.fsPath)) return;
       const r = rel(doc.uri.fsPath);
@@ -268,6 +415,7 @@ function activate(ctx) {
     vscode.workspace.onDidChangeTextDocument(e => { clearTimeout(checkDocument._t); checkDocument._t = setTimeout(() => checkDocument(e.document), 350); }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => { root = findRoot(); updateStatus(); }));
   updateStatus();
+  if (root) { try { core.syncDocs(root); } catch (e) { log('docs: ' + e.message); } }
   if ((root && cfg().get('autoStart')) ) startServer(true);
   vscode.workspace.textDocuments.forEach(checkDocument);
 }

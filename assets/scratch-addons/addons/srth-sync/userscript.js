@@ -1,4 +1,5 @@
 import { applyTargets } from "./protocol.js";
+import { createDebuggerBridge } from "./debugger-bridge.js";
 
 export default async function ({ addon, console, msg }) {
   const VERSION = "1.0.0";
@@ -79,8 +80,125 @@ export default async function ({ addon, console, msg }) {
     }
   };
 
+  // ---- Actualizaciones de GitHub (el servidor de VS Code consulta GitHub y avisa) ----
+  const rpcs = new Map();
+  let rpcSeq = 1;
+  const rpc = (method, args) =>
+    new Promise((resolve, reject) => {
+      if (!ws || ws.readyState !== 1) return reject(new Error(msg("disconnected")));
+      const cid = rpcSeq++;
+      const t = setTimeout(() => {
+        rpcs.delete(cid);
+        reject(new Error(msg("pullTimeout")));
+      }, 180000);
+      rpcs.set(cid, { resolve, reject, t });
+      send({ type: "rpc", cid, method, args });
+    });
+  const actionToast = (text, actions) => {
+    const el = document.createElement("div");
+    el.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99999;max-width:380px;padding:12px 14px;border-radius:8px;color:#fff;font:600 13px sans-serif;box-shadow:0 2px 10px #0006;background:#4c97ff";
+    const t = document.createElement("div");
+    t.textContent = text;
+    t.style.cssText = "white-space:pre-wrap;margin-bottom:8px";
+    el.appendChild(t);
+    for (const a of actions.concat([{ label: msg("close"), fn: () => {} }])) {
+      const b = document.createElement("button");
+      b.textContent = a.label;
+      b.style.cssText = "margin-right:6px;padding:4px 10px;border:0;border-radius:4px;cursor:pointer;font:600 12px sans-serif";
+      b.onclick = () => {
+        el.remove();
+        a.fn();
+      };
+      el.appendChild(b);
+    }
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 30000);
+  };
+  const installVersion = async (sha) => {
+    try {
+      toast(msg("installing"));
+      const r = await rpc("install", { sha });
+      toast(msg(r.programDir ? "installedOk" : "installedExtOnly", { label: r.label, changed: r.changed }));
+    } catch (e) {
+      toast(msg("installFailed", { error: String((e && e.message) || e) }), true);
+    }
+  };
+  const openVersions = async () => {
+    let v;
+    try {
+      v = await rpc("versions", {});
+    } catch (e) {
+      return toast(msg("versionsFailed", { error: String((e && e.message) || e) }), true);
+    }
+    const old = document.querySelector(".sa-srth-versions");
+    if (old) old.remove();
+    const box = document.createElement("div");
+    box.className = "sa-srth-versions";
+    box.style.cssText = "position:fixed;inset:0;z-index:99998;background:#0007;display:flex;align-items:center;justify-content:center;font:13px sans-serif";
+    const card = document.createElement("div");
+    card.style.cssText = "background:#fff;color:#575e75;border-radius:10px;width:min(620px,92vw);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 4px 24px #0008";
+    const head = document.createElement("div");
+    head.style.cssText = "padding:14px 16px;font-weight:700;font-size:15px;border-bottom:1px solid #ddd";
+    head.textContent = msg("versionsTitle", { repo: v.repo });
+    card.appendChild(head);
+    const list = document.createElement("div");
+    list.style.cssText = "overflow:auto;padding:6px 0";
+    const curIdx = v.commits.findIndex((c) => c.sha === v.installed);
+    v.commits.forEach((c, i) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;gap:10px;align-items:center;padding:8px 16px;border-bottom:1px solid #f0f0f0";
+      const info = document.createElement("div");
+      info.style.cssText = "flex:1;min-width:0";
+      const l1 = document.createElement("div");
+      l1.style.cssText = "font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      l1.textContent = `${c.short}  ${c.message}`;
+      const l2 = document.createElement("div");
+      l2.style.cssText = "font-size:11px;opacity:.75";
+      l2.textContent = `${(c.date || "").slice(0, 10)} · ${c.author}${i === 0 ? " · " + msg("latestMark") : ""}${c.sha === v.installed ? " · " + msg("installedMark") : ""}`;
+      info.append(l1, l2);
+      row.appendChild(info);
+      if (c.sha !== v.installed) {
+        const b = document.createElement("button");
+        b.textContent = curIdx >= 0 && i > curIdx ? msg("rollbackBtn") : msg("installBtn");
+        b.style.cssText = "padding:5px 12px;border:0;border-radius:4px;background:#4c97ff;color:#fff;cursor:pointer;font:600 12px sans-serif";
+        b.onclick = () => {
+          box.remove();
+          installVersion(c.sha);
+        };
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    });
+    card.appendChild(list);
+    const foot = document.createElement("div");
+    foot.style.cssText = "padding:10px 16px;text-align:right;border-top:1px solid #ddd";
+    const close = document.createElement("button");
+    close.textContent = msg("close");
+    close.style.cssText = "padding:5px 14px;border:1px solid #ccc;border-radius:4px;background:#fff;cursor:pointer;font:600 12px sans-serif";
+    close.onclick = () => box.remove();
+    foot.appendChild(close);
+    card.appendChild(foot);
+    box.appendChild(card);
+    box.addEventListener("click", (e) => e.target === box && box.remove());
+    document.body.appendChild(box);
+  };
+  // depurador de VS Code (datos del addon debugger)
+  const dbgBridge = createDebuggerBridge({ addon, vm, send });
+  const onNotice = (m) => {
+    if (m.kind === "dbg") return dbgBridge.onNotice(m);
+    if (m.kind === "commit" && m.commits && m.commits.length) {
+      const c = m.commits[0];
+      actionToast(msg("newCommit", { message: c.message, sha: c.short, more: m.commits.length > 1 ? msg("andMore", { n: m.commits.length - 1 }) : "" }), [
+        { label: msg("viewVersions"), fn: openVersions },
+        { label: msg("updateNow"), fn: () => installVersion(m.latest.sha) },
+      ]);
+    } else if (m.kind === "status" && m.latest && m.installed && m.installed !== m.latest.sha) {
+      actionToast(msg("updateAvailable", { message: m.latest.message, sha: m.latest.short }), [{ label: msg("viewVersions"), fn: openVersions }]);
+    }
+  };
   // utilidad de depuración / pruebas: window.__srthSyncPull("code" | "full")
   globalThis.__srthSyncPull = doPull;
+  globalThis.__srthSyncVersions = { rpc, installVersion, openVersions };
 
   const onMessage = async (ev) => {
     if (typeof ev.data !== "string") {
@@ -113,6 +231,16 @@ export default async function ({ addon, console, msg }) {
     }
     if (m.binary) {
       expectBinary = m;
+      return;
+    }
+    if (m.type === "notice") return onNotice(m);
+    if (m.type === "rpcResult") {
+      const p = rpcs.get(m.cid);
+      if (p) {
+        clearTimeout(p.t);
+        rpcs.delete(m.cid);
+        m.ok ? p.resolve(m.result) : p.reject(new Error(m.error || "error"));
+      }
       return;
     }
     if (m.type === "pullResult") {
@@ -254,6 +382,7 @@ export default async function ({ addon, console, msg }) {
       item(msg("menuPullFull"), () => {
         if (confirm(msg("confirmPullFull"))) doPull("full");
       });
+      item(msg("menuVersions"), openVersions);
       item(msg("menuDisconnect"), () => {
         manualOff = true;
         disconnect();

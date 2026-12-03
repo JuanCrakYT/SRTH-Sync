@@ -11,7 +11,7 @@ Scratch Conversor/
 ├─ vscode-extension/        extensión "Scratch SRTH" (lenguaje, resaltado, errores, autocompletado, servidor, push/pull)
 ├─ tests/                   pruebas automáticas
 ├─ test/                    "Grow a Garden" ya convertido a .srth (proyecto de prueba vinculable)
-├─ docs/LANGUAGE.md         referencia del lenguaje
+├─ docs/                    README.md + LOGICA.md (toda la lógica); se copian SUELTOS a cada proyecto (sin carpeta docs/)
 ├─ main.py / scratch.cmd    lanzadores (Python / Windows) -> node src/cli.js
 └─ tools/sync-extension.js  copia src/core y src/server dentro de vscode-extension/
 ```

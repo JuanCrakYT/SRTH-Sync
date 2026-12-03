@@ -7,7 +7,9 @@ module.exports = {
   sb3: require('./sb3'),
   zip: require('./zip'),
   blocks: require('./blocks'),
+  extensions: require('./extensions'),
   canonical: require('./canonical').canonical,
 };
 Object.assign(module.exports, require('./fsutil'), { template: require('./template'), livepayload: require('./livepayload') });
-Object.assign(module.exports, require('./pull'));
+Object.assign(module.exports, require('./pull'), require('./docs'));
+module.exports.updater = require('./updater');

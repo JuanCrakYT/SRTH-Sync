@@ -18,7 +18,12 @@ class LinkServer extends EventEmitter {
     this.provider = opts.provider || null;
   }
   async start() {
-    this.http = await createWsServer({ port: this.port, allowedOrigins: this.allowedOrigins, onConnection: c => this.onConn(c) });
+    this.http = await createWsServer({
+      port: this.port,
+      allowedOrigins: this.allowedOrigins,
+      onConnection: c => this.onConn(c),
+      onControl: command => command === 'green-flag' ? this.greenFlag() : this.stopAll(),
+    });
     return this.port;
   }
   stop() {

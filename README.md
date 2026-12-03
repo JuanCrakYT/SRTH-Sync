@@ -7,7 +7,7 @@ Scratch Conversor/
 ├─ assets/scratch-addons/   Scratch Addons 1.45.2 + addon nuevo "srth-sync" (cargar como extensión sin empaquetar)
 ├─ src/core/                parser, compilador, decompilador, .sb3<->carpeta, zip (JS puro, sin dependencias)
 ├─ src/server/              servidor WebSocket localhost + protocolo con el navegador
-├─ src/cli.js               unpack / pack / check / new / serve
+├─ src/cli.js               unpack / pack / check / new / serve / control / updates
 ├─ vscode-extension/        extensión "Scratch SRTH" (lenguaje, resaltado, errores, autocompletado, servidor, push/pull)
 ├─ tests/                   pruebas automáticas
 ├─ test/                    "Grow a Garden" ya convertido a .srth (proyecto de prueba vinculable)
@@ -33,6 +33,9 @@ python main.py pack   carpeta   [salida.sb3]
 python main.py check  carpeta
 python main.py new    carpeta
 python main.py serve  carpeta --watch --pull      # sin VS Code
+python main.py green-flag                         # servidor serve activo
+python main.py stop-all                           # servidor serve activo
+python main.py check-updates                      # comprobar actualizaciones
 ```
 (Windows: `scratch.cmd ...`; requiere Node ≥ 18.)
 

@@ -58,8 +58,42 @@ class Conn extends EventEmitter {
   }
 }
 
-function createWsServer({ port, host = '127.0.0.1', allowedOrigins = null, onConnection }) {
-  const server = http.createServer((req, res) => { res.writeHead(426, { 'Content-Type': 'text/plain' }); res.end('srth-link: usa WebSocket\n'); });
+function createWsServer({ port, host = '127.0.0.1', allowedOrigins = null, onConnection, onControl }) {
+  const server = http.createServer((req, res) => {
+    if (req.method !== 'POST' || req.url !== '/control' || !onControl) {
+      res.writeHead(426, { 'Content-Type': 'text/plain' }); res.end('srth-link: usa WebSocket\n'); return;
+    }
+    if (req.headers.origin) {
+      res.writeHead(403, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: 'Control reservado para la CLI local' })); return;
+    }
+    if (!(req.headers['content-type'] || '').startsWith('application/json')) {
+      res.writeHead(415, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: 'Se requiere application/json' })); return;
+    }
+    let body = '';
+    req.on('data', chunk => {
+      body += chunk;
+      if (Buffer.byteLength(body) > 1024) {
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Solicitud demasiado grande' }));
+        req.destroy();
+      }
+    });
+    req.on('end', async () => {
+      let command;
+      try { command = JSON.parse(body).command; } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: 'JSON inválido' })); return;
+      }
+      if (!['green-flag', 'stop-all'].includes(command)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: 'Comando no permitido' })); return;
+      }
+      try {
+        await onControl(command);
+        res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true }));
+      } catch (e) {
+        res.writeHead(503, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: e.message || String(e) }));
+      }
+    });
+  });
   server.on('upgrade', (req, socket) => {
     const origin = req.headers.origin;
     // Protección: solo orígenes permitidos (los navegadores siempre envían Origin; clientes no-navegador pueden omitirlo)

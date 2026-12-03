@@ -4,7 +4,8 @@
   "description": "Escribe proyectos de Scratch como código .srth y sincronízalos con el navegador (addon srth-sync).",
   "version": "1.0.0",
   "icon": "assets/logo.png",
-  "publisher": "scratch-conversor",
+  "publisher": "juancrakyt",
+  "readme": "assets/README.md",
   "license": "MIT",
   "engines": {
     "vscode": "^1.75.0"

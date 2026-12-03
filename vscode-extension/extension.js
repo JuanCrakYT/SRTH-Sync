@@ -32,7 +32,7 @@ const inProject = fsPath => root && !rel(fsPath).startsWith('..');
 function updateStatus() {
   if (!status) return;
   if (!server) { status.text = '$(circle-slash) SRTH: off'; status.tooltip = 'Servidor detenido. Clic para abrir el menú.'; status.backgroundColor = undefined; }
-  else if (!server.connected) { status.text = `$(plug) SRTH: esperando navegador :${server.port}`; status.tooltip = 'Abre Scratch con el addon "SRTH Sync" activo.'; status.backgroundColor = undefined; }
+  else if (!server.connected) { status.text = `$(plug) SRTH: esperando navegador: ${server.port}`; status.tooltip = 'Abre Scratch con el addon "SRTH Sync" activo.'; status.backgroundColor = undefined; }
   else if (browserDirty) { status.text = '$(sync) SRTH: navegador modificado'; status.tooltip = 'El proyecto cambió en el navegador. Usa "Scratch: Pull from Browser" para traerlo.'; status.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); }
   else if (assetsDirty) { status.text = '$(file-media) SRTH: assets modificados'; status.tooltip = 'Cambiaron disfraces/sonidos. El Push normal solo envía código: usa "Scratch: Push Full Project".'; status.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); }
   else { status.text = '$(check) SRTH: conectado'; status.tooltip = 'Navegador conectado.'; status.backgroundColor = undefined; }

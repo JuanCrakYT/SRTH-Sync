@@ -1,50 +1,62 @@
-# Scratch Conversor (`.srth`)
+# Scratch SRTH
 
-Escribe proyectos de Scratch 3 como código de texto y sincronízalos con el editor del navegador.
+**Scratch SRTH** es una extensión para Visual Studio Code diseñada para trabajar con archivos `.srth` y facilitar su integración con Scratch.
 
-```
-Scratch Conversor/
-├─ assets/scratch-addons/   Scratch Addons 1.45.2 + addon nuevo "srth-sync" (cargar como extensión sin empaquetar)
-├─ src/core/                parser, compilador, decompilador, .sb3<->carpeta, zip (JS puro, sin dependencias)
-├─ src/server/              servidor WebSocket localhost + protocolo con el navegador
-├─ src/cli.js               unpack / pack / check / new / serve / control / updates
-├─ vscode-extension/        extensión "Scratch SRTH" (lenguaje, resaltado, errores, autocompletado, servidor, push/pull)
-├─ tests/                   pruebas automáticas
-├─ test/                    "Grow a Garden" ya convertido a .srth (proyecto de prueba vinculable)
-├─ docs/                    README.md + LOGICA.md (toda la lógica); se copian SUELTOS a cada proyecto (sin carpeta docs/)
-├─ main.py / scratch.cmd    lanzadores (Python / Windows) -> node src/cli.js
-└─ tools/sync-extension.js  copia src/core y src/server dentro de vscode-extension/
-```
+Su objetivo es ofrecer herramientas de edición, sincronización y depuración dentro del entorno de desarrollo, haciendo más cómodo trabajar con proyectos de Scratch.
 
-## Puesta en marcha
+## Características
 
-1. **Navegador**: `chrome://extensions` → modo desarrollador → *Cargar descomprimida* → `assets/scratch-addons`
-   (desactiva antes la versión de la tienda de Scratch Addons para no duplicar). El addon **SRTH Sync** viene activado:
-   verás un punto de color junto a "SRTH" en la barra del editor (gris = sin conexión, verde = conectado; clic = conectar; con la conexión activa, clic abre el menú **Pull desde VS Code** (código / proyecto completo) o desconectar).
-2. **VS Code**: copia `vscode-extension/` a `~/.vscode/extensions/scratch-srth` (o ábrela y pulsa F5; o `npx @vscode/vsce package`). Abre la carpeta `test/` (o cualquier proyecto con `stage.srth`).
-3. En VS Code: el servidor arranca solo (`Scratch: Start Server`, puerto 8765). Abre un proyecto en scratch.mit.edu/projects/editor, o carga el `.sb3` equivalente (`python main.py pack test juego.sb3`).
-4. Edita un `.srth` y guarda → se envía al navegador. Comandos: **Push / Pull / Push Full / Green Flag / Stop All / Check / Import / Export** (`Ctrl+Shift+P` → "Scratch:").
+### Edición de archivos `.srth`
+- Reconocimiento de archivos con extensión `.srth`.
+- Resaltado de sintaxis.
+- Autocompletado.
+- Diagnósticos para detectar posibles errores.
 
-## CLI
+### Integración con Scratch
+- Sincronización con el navegador mediante el complemento **SRTH Sync**.
+- Envío de contenido desde Visual Studio Code hacia Scratch (*Push*).
+- Obtención de contenido desde Scratch hacia Visual Studio Code (*Pull*).
 
-```
-python main.py unpack juego.sb3 [carpeta]
-python main.py pack   carpeta   [salida.sb3]
-python main.py check  carpeta
-python main.py new    carpeta
-python main.py serve  carpeta --watch --pull      # sin VS Code
-python main.py green-flag                         # servidor serve activo
-python main.py stop-all                           # servidor serve activo
-python main.py check-updates                      # comprobar actualizaciones
-```
-(Windows: `scratch.cmd ...`; requiere Node ≥ 18.)
+### Importación y exportación
+- Importación de proyectos de Scratch desde archivos `.sb3`.
+- Exportación de contenido a archivos `.sb3`.
 
-## Seguridad
+### Depuración
+- Herramientas de depuración para facilitar la revisión del contenido de los proyectos.
 
-El servidor escucha solo en `127.0.0.1` y rechaza conexiones cuyo `Origin` no esté en `srth.allowedOrigins`
-(por defecto scratch.mit.edu y el editor local), para que otras webs no puedan escribir en tu disco.
+### Actualizaciones
+- Comprobación de nuevas versiones y actualizaciones.
+- Notificaciones cuando se detectan cambios publicados en GitHub.
+- Intervalo de comprobación configurable desde los ajustes de Visual Studio Code.
 
-## Pruebas
+## Configuración
 
-`tests/language.js` (28 casos), `tests/full-roundtrip.js proyecto.sb3` (.sb3→carpeta→.sb3), `tests/vm-live.js` y `tests/integration.js`
-(usan el `scratch-vm` real: `npm i scratch-vm@0.2.0-prerelease.20220222132735` en otra carpeta y `VM_PATH=.../node_modules/scratch-vm`).
+Las opciones de Scratch SRTH se encuentran en los ajustes de Visual Studio Code.
+
+| Ajuste                    | Descripción                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| `srth.checkUpdates`       | Activa o desactiva la comprobación de actualizaciones.                            |
+| `srth.updateCheckMinutes` | Define cada cuántos minutos se consulta GitHub. El mínimo permitido es 5 minutos. |
+
+## Requisitos
+
+- Visual Studio Code.
+- La extensión Scratch SRTH.
+- El complemento SRTH Sync para las funciones de sincronización con Scratch.
+
+## Archivos compatibles
+
+| Extensión | Uso                                            |
+| --------- | ---------------------------------------------- |
+| `.srth`   | Archivos de Scratch SRTH.                      |
+| `.sb3`    | Proyectos de Scratch para importar y exportar. |
+
+## Proyecto
+
+Scratch SRTH forma parte del proyecto **Scratch-Conversor**.
+
+- [Repositorio de Scratch-Conversor](https://github.com/JuanCrakYT/Scratch-Conversor)
+
+---
+
+*Scratch SRTH — Herramientas de desarrollo para Scratch desde Visual Studio Code.*

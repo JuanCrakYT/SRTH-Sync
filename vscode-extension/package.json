@@ -20,13 +20,7 @@
   ],
   "main": "./extension.js",
   "activationEvents": [
-    "onLanguage:srth",
     "workspaceContains:**/stage.srth",
-    "onCommand:srth.startServer",
-    "onCommand:srth.newProject",
-    "onCommand:srth.importSb3",
-    "onCommand:srth.versions",
-    "onCommand:srth.checkUpdates",
     "onStartupFinished"
   ],
   "contributes": {

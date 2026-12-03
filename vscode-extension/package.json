@@ -9,7 +9,7 @@
       "type": "git",
       "url": "https://github.com/JuanCrakYT/Scratch-Conversor"
   },
-  "readme": "assets/README.md",
+  "readme": "README.md",
   "license": "MIT",
   "engines": {
     "vscode": "^1.75.0"

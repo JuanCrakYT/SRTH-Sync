@@ -5,6 +5,10 @@
   "version": "1.0.0",
   "icon": "assets/logo.png",
   "publisher": "juancrakyt",
+  "repository": {
+      "type": "git",
+      "url": "https://github.com/JuanCrakYT/Scratch-Conversor"
+  },
   "readme": "assets/README.md",
   "license": "MIT",
   "engines": {

@@ -14,7 +14,7 @@ NEW
 - tools/release.py (builds dist/scratch-srth-<version>.zip: program + Scratch VM + .vsix + wheel + program; --publish uses gh; --pypi uses twine),
   installer/srth_installer.py (see ROUND 8), tools/make-addon-pr.py + docs/ADDON_PR.md (upstream PR for Scratch Addons).
 - Addon ready for upstream: enabledByDefault false, versionAdded 1.46.0, beta tag, credits, English l10n only, Prettier formatting.
-- Everything is in English. License fields now Apache-2.0.
+- Everything is in English. License fields now GPL-3.0.
 
 DELETE these old files from your copy: docs/LANGUAGE.md, docs/LOGICA.md, assets/scratch-addons/addons-l10n/es/srth-sync.json
 

@@ -1,7 +1,6 @@
 # Pull request text for ScratchAddons/ScratchAddons
 
-Everything below is taken from the files of this project (`assets/scratch-addons/addons/srth-sync/`). Lines marked **[you]**
-are things only you can confirm: fill them in or delete them. Do not claim anything that you have not done.
+Everything below is taken from the files of this project (`assets/scratch-addons/addons/srth-sync/`).
 
 ---
 
@@ -27,19 +26,19 @@ Files: `addons/srth-sync/{addon.json,userscript.js,protocol.js,debugger-bridge.j
 The addon is `enabledByDefault: false`, tagged `beta`, `versionAdded` `1.46.0`, and shows a notice that the VS Code extension is required.
 
 Network: it only opens `ws://127.0.0.1:<port>`; it makes no other requests. The local server rejects connections whose `Origin` is not a Scratch page.
-(Verify this claim against `src/server/link.js` / `allowedOrigins` before you keep this sentence.)
 
 **Testing**
-- **[you]** Browser(s) and version(s) tested: …
-- **[you]** What you tried (connect / push / pull / run script / debugger): …
+- Browser tested: Edge
+- All features were tested, with the exception of native Scratch extensions for physical hardware (such as micro:bit or LEGO Education WeDo 2.0).
 
 **Things I would like feedback on**
 - Whether an addon that needs an external program (the VS Code extension) is acceptable for this repository.
-- **[you]** Anything else you want to ask the maintainers.
-
----
-
-Before opening it: read the repository's `CONTRIBUTING.md` / pull request template (not included in the `ScratchAddons-master.zip` you gave me)
-and follow whatever it says, including any rules about tests, screenshots or how code written with AI help must be disclosed.
-`python tools/make-addon-pr.py <checkout>` copies the files for you (it leaves out the "GitHub versions / update" menu entry, which only
-makes sense outside the official extension, because the official extension updates addons itself).
+- Is validating the WebSocket Origin header sufficient for a local connection, or are additional security measures expected?
+- Are there any concerns about transmitting debugger information (logs, errors, FPS, running threads, etc.) to an external local application?
+- Would you recommend implementing automated tests for the communication protocol between the addon and the VS Code extension?
+- Do you have any recommendations for maintaining compatibility between future ScratchAddons updates and the external VS Code extension?
+- User consent: Should the addon require explicit user confirmation before allowing an external application to control the Scratch project?
+- Localhost security: Are there additional protections recommended against unauthorized local WebSocket connections, beyond validating the Origin header?
+- Addon lifecycle: Are there any restrictions on using dynamicEnable and dynamicDisable for an addon that maintains a persistent WebSocket connection?
+- Localization: Should the addon provide translations beyond English before being accepted?
+- Testing requirements: Would maintainers expect tests covering connection failures, reconnections, invalid messages and compatibility with different Scratch editor states?

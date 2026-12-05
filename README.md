@@ -165,4 +165,4 @@ node tests/integration.js
 
 ## License
 
-Apache-2.0. See [`LICENSE`](LICENSE).
+GPL-3.0. See [`LICENSE`](LICENSE).

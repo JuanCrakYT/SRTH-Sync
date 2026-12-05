@@ -24,6 +24,6 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           tag="${GITHUB_REF_NAME}"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Scratch SRTH $tag" --generate-notes
-          gh release upload "$tag" dist/ScratchSrth-Setup-* --clobber
-          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then gh release upload "$tag" dist/scratch-srth-*.zip dist/*.vsix dist/*.whl dist/*.tar.gz --clobber; fi
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "SRTH Sync $tag" --generate-notes
+          gh release upload "$tag" dist/SrthSync-Setup-* --clobber
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then gh release upload "$tag" dist/srth-sync-*.zip dist/*.vsix dist/*.whl dist/*.tar.gz --clobber; fi

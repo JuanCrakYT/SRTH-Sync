@@ -1,6 +1,6 @@
 {
-  "name": "scratch-srth",
-  "displayName": "Scratch SRTH",
+  "name": "srth-sync",
+  "displayName": "SRTH Sync",
   "description": "Write Scratch projects as .srth text code and sync them with the browser (srth-sync addon).",
   "version": "1.1.0",
   "icon": "assets/logo.png",
@@ -10,7 +10,7 @@
     "url": "https://github.com/JuanCrakYT/Scratch-Conversor"
   },
   "readme": "README.md",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-only",
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -28,7 +28,7 @@
       {
         "id": "srth",
         "aliases": [
-          "Scratch SRTH",
+          "SRTH Sync",
           "srth"
         ],
         "extensions": [
@@ -47,89 +47,89 @@
     "commands": [
       {
         "command": "srth.startServer",
-        "title": "Scratch: Start Server"
+        "title": "SRTH: Start Server"
       },
       {
         "command": "srth.stopServer",
-        "title": "Scratch: Stop Server"
+        "title": "SRTH: Stop Server"
       },
       {
         "command": "srth.push",
-        "title": "Scratch: Push to Browser"
+        "title": "SRTH: Push to Browser"
       },
       {
         "command": "srth.pushFull",
-        "title": "Scratch: Push Full Project to Browser (reload)"
+        "title": "SRTH: Push Full Project to Browser (reload)"
       },
       {
         "command": "srth.pull",
-        "title": "Scratch: Pull from Browser"
+        "title": "SRTH: Pull from Browser"
       },
       {
         "command": "srth.greenFlag",
-        "title": "Scratch: Green Flag"
+        "title": "SRTH: Green Flag"
       },
       {
         "command": "srth.stopAll",
-        "title": "Scratch: Stop All"
+        "title": "SRTH: Stop All"
       },
       {
         "command": "srth.check",
-        "title": "Scratch: Check Project"
+        "title": "SRTH: Check Project"
       },
       {
         "command": "srth.newProject",
-        "title": "Scratch: New Project"
+        "title": "SRTH: New Project"
       },
       {
         "command": "srth.importSb3",
-        "title": "Scratch: Import .sb3"
+        "title": "SRTH: Import .sb3"
       },
       {
         "command": "srth.exportSb3",
-        "title": "Scratch: Export .sb3"
+        "title": "SRTH: Export .sb3"
       },
       {
         "command": "srth.menu",
-        "title": "Scratch: Show Menu"
+        "title": "SRTH: Show Menu"
       },
       {
         "command": "srth.debugger",
-        "title": "Scratch: Open Debugger",
+        "title": "SRTH: Open Debugger",
         "icon": "$(bug)"
       },
       {
         "command": "srth.toggleUnofficial",
-        "title": "Scratch: Ignore Unrecognized Blocks (toggle, this object)"
+        "title": "SRTH: Ignore Unrecognized Blocks (toggle, this object)"
       },
       {
         "command": "srth.checkUpdates",
-        "title": "Scratch: Check for Updates"
+        "title": "SRTH: Check for Updates"
       },
       {
         "command": "srth.versions",
-        "title": "Scratch: Versions (install / roll back)"
+        "title": "SRTH: Versions (install / roll back)"
       },
       {
         "command": "srth.collabConnect",
-        "title": "Scratch: Connect to PC (collaboration)"
+        "title": "SRTH: Connect to PC (collaboration)"
       },
       {
         "command": "srth.collabPeers",
-        "title": "Scratch: Active PCs"
+        "title": "SRTH: Active PCs"
       },
       {
         "command": "srth.scratchClients",
-        "title": "Scratch: Connected Scratch Tabs"
+        "title": "SRTH: Connected Scratch Tabs"
       }
     ],
     "configuration": {
-      "title": "Scratch SRTH",
+      "title": "SRTH Sync",
       "properties": {
         "srth.port": {
           "type": "number",
           "default": 8765,
-          "description": "Puerto del servidor local (debe coincidir con el del addon)."
+          "description": "Port of the local server (must match the addon setting)."
         },
         "srth.repo": {
           "type": "string",
@@ -144,7 +144,7 @@
         "srth.programFolder": {
           "type": "string",
           "default": "",
-          "description": "'Scratch Conversor' program folder (the one containing assets/scratch-addons). If set, installing a version also updates it (browser addon, CLI, docs). Empty = VS Code extension only."
+          "description": "'SRTH Sync' program folder (the one containing assets/scratch-addons). If set, installing a version also updates it (browser addon, CLI, docs). Empty = VS Code extension only."
         },
         "srth.checkUpdates": {
           "type": "boolean",
@@ -232,7 +232,7 @@
       "activitybar": [
         {
           "id": "srthSidebar",
-          "title": "Scratch SRTH",
+          "title": "SRTH Sync",
           "icon": "media/icons/activity.svg"
         }
       ]

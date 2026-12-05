@@ -9,7 +9,7 @@ def main():
         pygame.init()
         scale = float(os.environ.get("SRTH_SCALE", "1.5"))
         screen = pygame.display.set_mode((int(480 * scale), int(360 * scale)))
-        pygame.display.set_caption("Scratch SRTH - " + os.path.basename(os.path.abspath(args[1])))
+        pygame.display.set_caption("SRTH Sync - " + os.path.basename(os.path.abspath(args[1])))
         srth.open(args[1])
         clock = pygame.time.Clock()
         while True:

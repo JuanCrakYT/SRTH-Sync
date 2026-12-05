@@ -14,7 +14,7 @@ const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 function get(url, { headers = {}, timeout = 60000, redirects = 5 } = {}) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith('http://') ? http : https;
-    const req = lib.get(url, { headers: { 'User-Agent': 'scratch-srth-updater', Accept: 'application/vnd.github+json', ...headers } }, res => {
+    const req = lib.get(url, { headers: { 'User-Agent': 'srth-sync-updater', Accept: 'application/vnd.github+json', ...headers } }, res => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
         res.resume();
         if (!redirects) return reject(new Error('Too many redirects'));
@@ -62,7 +62,7 @@ async function downloadSnapshot(repo, sha, { api = DEFAULT_API } = {}) {
   const names = [...all.keys()];
   // the program root is where vscode-extension/package.json is (after stripping the folder GitHub adds)
   const marker = names.find(n => /(^|\/)vscode-extension\/package\.json$/.test(n) && n.split('/').length <= 3);
-  if (!marker) throw new Error('That version does not look like Scratch Conversor (vscode-extension/package.json is missing)');
+  if (!marker) throw new Error('That version does not look like SRTH Sync (vscode-extension/package.json is missing)');
   const root = marker.slice(0, marker.length - 'vscode-extension/package.json'.length);
   const out = new Map();
   for (const [n, d] of all) if (n.startsWith(root)) out.set(n.slice(root.length), d);

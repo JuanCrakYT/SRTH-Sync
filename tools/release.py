@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build (and optionally publish) a Scratch SRTH release.
+"""Build (and optionally publish) a SRTH Sync release.
 
-    python tools/release.py                 build dist/scratch-srth-<version>.zip (program + Scratch VM + .vsix + wheel)
+    python tools/release.py                 build dist/srth-sync-<version>.zip (program + Scratch VM + .vsix + wheel)
     python tools/release.py --installer     also build the installer program with PyInstaller (a .exe on Windows)
     python tools/release.py --publish       also create a GitHub release with `gh` (needs `gh auth login`)
     python tools/release.py --pypi          also upload the wheel/sdist to PyPI with twine (needs a token)
@@ -82,7 +82,7 @@ def main():
     # 1) VS Code extension
     vsix = None
     if not a.no_vsix:
-        vsix = os.path.join(DIST, f"scratch-srth-{version}.vsix")
+        vsix = os.path.join(DIST, f"srth-sync-{version}.vsix")
         if not sh([NPX, "--yes", "@vscode/vsce", "package", "--no-dependencies", "-o", vsix], cwd=os.path.join(ROOT, "vscode-extension"), check=False):
             print("warning: the .vsix was not built (is npm / network available?)")
             vsix = None
@@ -115,7 +115,7 @@ def main():
     for w in glob.glob(os.path.join(DIST, "*.whl")) + glob.glob(os.path.join(DIST, "*.tar.gz")):
         shutil.copy2(w, stage)
 
-    zpath = os.path.join(DIST, f"scratch-srth-{version}.zip")
+    zpath = os.path.join(DIST, f"srth-sync-{version}.zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for base, _d, files in os.walk(stage):
             for f in files:
@@ -129,7 +129,7 @@ def main():
     installer = None
     if a.installer:
         osname = {"nt": "windows", "posix": "mac" if sys.platform == "darwin" else "linux"}[os.name]
-        name = f"ScratchSrth-Setup-{version}-{osname}"
+        name = f"SrthSync-Setup-{version}-{osname}"
         sep = ";" if os.name == "nt" else ":"
         sh([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed", "--name", name,
             "--add-data", f"{payload}{sep}.", "--distpath", DIST, "--workpath", os.path.join(DIST, "pyi"), "--specpath", os.path.join(DIST, "pyi"),
@@ -140,7 +140,7 @@ def main():
 
     if a.publish:
         assets = [zpath] + ([installer] if installer else []) + ([vsix] if vsix else []) + glob.glob(os.path.join(DIST, "*.whl")) + glob.glob(os.path.join(DIST, "*.tar.gz"))
-        sh(["gh", "release", "create", f"v{version}", *assets, "--title", f"Scratch SRTH {version}", "--generate-notes"])
+        sh(["gh", "release", "create", f"v{version}", *assets, "--title", f"SRTH Sync {version}", "--generate-notes"])
     if a.pypi:
         sh([sys.executable, "-m", "twine", "upload", *glob.glob(os.path.join(DIST, "*.whl")), *glob.glob(os.path.join(DIST, "*.tar.gz"))])
 

@@ -88,7 +88,7 @@ function onSaved(rel, text) {
 
 // ------------------------------------------------------------------ commands
 async function connect() {
-  const s = getServer(); if (!s) return vscode.window.showWarningMessage('Start the server first (Scratch: Start Server).');
+  const s = getServer(); if (!s) return vscode.window.showWarningMessage('Start the server first (SRTH: Start Server).');
   const v = await vscode.window.showInputBox({ prompt: 'Address of the other PC (host or host:port, default port 8766)', placeHolder: '192.168.1.20', ignoreFocusOut: true });
   if (!v) return;
   const m = v.trim().match(/^(.+?)(?::(\d+))?$/);
@@ -101,8 +101,8 @@ async function connect() {
   } catch (e) { vscode.window.showErrorMessage('Could not connect: ' + e.message); }
 }
 async function peersPicker() {
-  const s = getServer(); if (!s || !s.hub || !s.hub.list().length) return vscode.window.showInformationMessage('No other PC is connected. Use "Scratch: Connect to PC".');
-  const items = s.hub.list().map(p => ({ label: `$(device-desktop) ${p.machine}`, description: p.address, detail: p.scratch.length ? 'Scratch: ' + p.scratch.join(', ') : 'No Scratch tab open', peer: p }));
+  const s = getServer(); if (!s || !s.hub || !s.hub.list().length) return vscode.window.showInformationMessage('No other PC is connected. Use "SRTH: Connect to PC".');
+  const items = s.hub.list().map(p => ({ label: `$(device-desktop) ${p.machine}`, description: p.address, detail: p.scratch.length ? 'SRTH: ' + p.scratch.join(', ') : 'No Scratch tab open', peer: p }));
   const sel = await vscode.window.showQuickPick(items, { placeHolder: 'Active PCs' });
   if (!sel) return;
   const act = await vscode.window.showQuickPick(['Green flag on that PC', 'Stop all on that PC', 'Disconnect'], { placeHolder: sel.peer.machine });

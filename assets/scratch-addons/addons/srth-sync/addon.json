@@ -1,11 +1,11 @@
 {
-  "name": "SRTH Sync (VS Code)",
+  "name": "SRTH Sync",
   "description": "Links the Scratch editor with VS Code through a local server so you can write your project as .srth text files.",
   "tags": ["editor", "codeEditor", "editorMenuBar", "beta"],
   "info": [
     {
       "type": "notice",
-      "text": "Requires the \"Scratch SRTH\" VS Code extension (https://github.com/JuanCrakYT/Scratch-Conversor). This addon only connects to a server on your own computer (127.0.0.1).",
+      "text": "Requires the \"SRTH Sync\" VS Code extension (https://github.com/JuanCrakYT/Scratch-Conversor). This addon only connects to a server on your own computer (127.0.0.1).",
       "id": "needsVsCode"
     }
   ],

@@ -32,7 +32,7 @@ function onBrowserMessage(m) {
 function refreshStatus() { if (statusItem) statusItem.text = '$(bug)' + (unread ? ' •' : '') + ' Debugger'; }
 function onBrowserConnected() { if (panel) notify({ cmd: 'subscribe', on: true }); }
 
-/** The debugger lives in the activity bar (left sidebar): "Scratch SRTH" container > "Debugger" view. */
+/** The debugger lives in the activity bar (left sidebar): "SRTH Sync" container > "Debugger" view. */
 function open() { return vscode.commands.executeCommand('srthDebugger.focus'); }
 
 const provider = {

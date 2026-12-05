@@ -35,8 +35,8 @@ function updateStatus() {
   if (!status) return;
   if (!server) { status.text = '$(circle-slash) SRTH: off'; status.tooltip = 'Server stopped. Click to open the menu.'; status.backgroundColor = undefined; }
   else if (!server.connected) { status.text = `$(plug) SRTH: waiting for browser: ${server.port}`; status.tooltip = 'Open Scratch with the "SRTH Sync" addon enabled.'; status.backgroundColor = undefined; }
-  else if (browserDirty) { status.text = '$(sync) SRTH: browser modified'; status.tooltip = 'The project changed in the browser. Use "Scratch: Pull from Browser" to fetch it.'; status.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); }
-  else if (assetsDirty) { status.text = '$(file-media) SRTH: assets modified'; status.tooltip = 'Costumes/sounds changed. A normal Push only sends code: use "Scratch: Push Full Project".'; status.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); }
+  else if (browserDirty) { status.text = '$(sync) SRTH: browser modified'; status.tooltip = 'The project changed in the browser. Use "SRTH: Pull from Browser" to fetch it.'; status.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); }
+  else if (assetsDirty) { status.text = '$(file-media) SRTH: assets modified'; status.tooltip = 'Costumes/sounds changed. A normal Push only sends code: use "SRTH: Push Full Project".'; status.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground'); }
   else { status.text = '$(check) SRTH: connected'; status.tooltip = 'Browser connected.'; status.backgroundColor = undefined; }
   status.show();
 }
@@ -237,7 +237,7 @@ async function newProject() {
   await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir));
 }
 async function importSb3() {
-  const f = await vscode.window.showOpenDialog({ filters: { Scratch: ['sb3'] }, canSelectMany: false }); if (!f) return;
+  const f = await vscode.window.showOpenDialog({ filters: { SRTH: ['sb3'] }, canSelectMany: false }); if (!f) return;
   const d = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: 'Destination folder (empty)' }); if (!d) return;
   if (fs.readdirSync(d[0].fsPath).length) return vscode.window.showErrorMessage('The destination folder must be empty.');
   try { const { files, warnings } = core.unpackSb3(fs.readFileSync(f[0].fsPath)); core.writeFolder(d[0].fsPath, core.addDocs(files)); warnings.forEach(w => log('warning: ' + w)); await vscode.commands.executeCommand('vscode.openFolder', d[0]); }
@@ -245,7 +245,7 @@ async function importSb3() {
 }
 async function exportSb3() {
   if (!root) return vscode.window.showWarningMessage('No .srth project open.');
-  const u = await vscode.window.showSaveDialog({ filters: { Scratch: ['sb3'] }, defaultUri: vscode.Uri.file(path.join(path.dirname(root), path.basename(root) + '.sb3')) }); if (!u) return;
+  const u = await vscode.window.showSaveDialog({ filters: { SRTH: ['sb3'] }, defaultUri: vscode.Uri.file(path.join(path.dirname(root), path.basename(root) + '.sb3')) }); if (!u) return;
   try { const { sb3 } = core.packFolder(core.readFolder(root)); fs.writeFileSync(u.fsPath, sb3); vscode.window.showInformationMessage(`Exported: ${u.fsPath}`); }
   catch (e) { if (e.details) publish(e.details, true); vscode.window.showErrorMessage(e.message.split('\n')[0]); }
 }
@@ -325,7 +325,7 @@ function startUpdatePolling() {
 
 async function menu() {
   const items = [['Start Server', 'srth.startServer'], ['Stop Server', 'srth.stopServer'], ['Push to Browser', 'srth.push'], ['Pull from Browser', 'srth.pull'], ['Green Flag', 'srth.greenFlag'], ['Run Script at Cursor', 'srth.runAtCursor'], ['Stop All', 'srth.stopAll'], ['Check Project', 'srth.check'], ['Ignore unrecognized blocks (toggle, this object)', 'srth.toggleUnofficial'], ['Export .sb3', 'srth.exportSb3'], ['Check for Updates', 'srth.checkUpdates'], ['Versions (install / roll back)', 'srth.versions']];
-  const p = await vscode.window.showQuickPick(items.map(i => i[0]), { placeHolder: 'Scratch SRTH' });
+  const p = await vscode.window.showQuickPick(items.map(i => i[0]), { placeHolder: 'SRTH Sync' });
   if (p) vscode.commands.executeCommand(items.find(i => i[0] === p)[1]);
 }
 
@@ -375,7 +375,7 @@ function completion() {
 
 function activate(ctx) {
   ctxRef = ctx;
-  out = vscode.window.createOutputChannel('Scratch SRTH');
+  out = vscode.window.createOutputChannel('SRTH Sync');
   diag = vscode.languages.createDiagnosticCollection('srth');
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
   status.command = 'srth.menu';

@@ -1,4 +1,4 @@
-"""A Scratch SRTH project folder: compile (via the bundled JS core), run in the Python VM, inspect and edit."""
+"""A SRTH Sync project folder: compile (via the bundled JS core), run in the Python VM, inspect and edit."""
 import json
 import os
 import shutil
@@ -40,7 +40,7 @@ def js_cli():
     for p in (os.path.join(_HERE, "_js", "cli.js"), os.path.join(_HERE, "..", "..", "src", "cli.js")):
         if os.path.exists(p):
             return os.path.abspath(p)
-    raise SrthError("The bundled Scratch SRTH core (_js/cli.js) is missing.")
+    raise SrthError("The bundled SRTH Sync core (_js/cli.js) is missing.")
 
 
 def run_cli(*args, check=True):
@@ -61,7 +61,7 @@ class Project:
     def __init__(self, folder, autostart=True):
         self.folder = os.path.abspath(folder)
         if not os.path.isdir(self.folder) or not os.path.exists(os.path.join(self.folder, "data.json")):
-            raise SrthError(f"{folder!r} is not a Scratch SRTH folder (data.json not found).")
+            raise SrthError(f"{folder!r} is not a SRTH Sync folder (data.json not found).")
         self.autostart = autostart
         self.vm = None
         self.renderer = None

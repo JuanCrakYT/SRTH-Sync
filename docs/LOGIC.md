@@ -164,11 +164,11 @@ Blocks of the native extensions are written like all the others: `name(arg)name(
 ## 13.2 Unofficial blocks
 
 * `raw.opcode(INPUT=..., FIELD:"value")` creates a block with any opcode (for anything that is not in this language).
-* A block that is not recognized is flagged as an error. To accept it, use the command **Scratch: Ignore Unrecognized Blocks (toggle, this object)** (or the error's quick fix): it writes `"unofficial_functions": true` into the **object's** `data.json`, and from then on unknown blocks are saved as unofficial functions (calls to a custom block without a definition) with no error.
+* A block that is not recognized is flagged as an error. To accept it, use the command **SRTH: Ignore Unrecognized Blocks (toggle, this object)** (or the error's quick fix): it writes `"unofficial_functions": true` into the **object's** `data.json`, and from then on unknown blocks are saved as unofficial functions (calls to a custom block without a definition) with no error.
 
 ## 13.3 Debugger in VS Code
 
-A **Debugger** button in the status bar and in the `.srth` editor toolbar (also `Scratch: Open Debugger`). It opens a panel with the same interface as the `debugger` addon (Logs, Threads, Performance, Timing). Data arrives from the browser **only while the debugger addon is enabled** in Scratch Addons and the panel is open: `log/warn/error/breakpoint/start_timer/stop_timer`, FPS, clones, threads and green flag. `Resume` and `Step` act on the browser's debugger.
+A **Debugger** button in the status bar and in the `.srth` editor toolbar (also `SRTH: Open Debugger`). It opens a panel with the same interface as the `debugger` addon (Logs, Threads, Performance, Timing). Data arrives from the browser **only while the debugger addon is enabled** in Scratch Addons and the panel is open: `log/warn/error/breakpoint/start_timer/stop_timer`, FPS, clones, threads and green flag. `Resume` and `Step` act on the browser's debugger.
 * **Export**: logs (`.txt`; with Shift held you are asked for the format `{sprite}: {content} ({type})`), performance (`.csv`) and timing (`.csv`).
 * **Performance** adds a third chart: the browser ↔ VS Code **ping** (ms).
 * Clicking a sprite name opens its `code.srth`.

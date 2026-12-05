@@ -9,7 +9,7 @@ const { newProject } = require('./core/template');
 const { readFolder, writeFolder } = require('./core/fsutil');
 const die = m => { console.error('error: ' + m); process.exit(1); };
 
-const USAGE = `Scratch Conversor (.srth)
+const USAGE = `SRTH Sync (.srth)
   unpack <file.sb3> [folder]       Convert a .sb3 into a project folder (.srth + assets)
   pack   <folder> [out.sb3]        Compile the folder and produce a .sb3
   check  <folder>                 Compile and report syntax errors (writes nothing)

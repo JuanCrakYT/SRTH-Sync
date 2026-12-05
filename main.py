@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scratch Conversor (.srth) - Python launcher.
+"""SRTH Sync (.srth) - Python launcher.
 
 The core (parser / compiler / decompiler / server) is written in JavaScript under src/,
 because the VS Code extension and the browser addon need it as is.

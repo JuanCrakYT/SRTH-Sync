@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Scratch SRTH installer.
+"""SRTH Sync installer.
 
 Double-click (GUI): choose the folder and the version, press Install.
 Command line:
-    ScratchSrth-Setup --silent [--dir PATH] [--version 1.2.0|bundled] [--no-vscode] [--no-vm] [--pip] [--add-to-path]
-    ScratchSrth-Setup --list-versions
-    ScratchSrth-Setup --uninstall [--dir PATH]
+    SrthSync-Setup --silent [--dir PATH] [--version 1.2.0|bundled] [--no-vscode] [--no-vm] [--pip] [--add-to-path]
+    SrthSync-Setup --list-versions
+    SrthSync-Setup --uninstall [--dir PATH]
 
-Default folder: Windows %LOCALAPPDATA%\\ScratchSrth, macOS ~/Library/Application Support/ScratchSrth, Linux ~/.local/share/scratch-srth.
+Default folder: Windows %LOCALAPPDATA%\\SrthSync, macOS ~/Library/Application Support/SrthSync, Linux ~/.local/share/srth-sync.
 It installs the program (compiler, `scratch` command, Scratch VM, Scratch Addons addon files) and the VS Code extension.
 """
 import argparse
@@ -24,8 +24,8 @@ import urllib.request
 import zipfile
 
 REPO = "JuanCrakYT/Scratch-Conversor"
-EXT_ID = "juancrakyt.scratch-srth"
-APP = "ScratchSrth"
+EXT_ID = "juancrakyt.srth-sync"
+APP = "SrthSync"
 
 
 def resource(name):
@@ -42,7 +42,7 @@ def default_dir():
         return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~\\AppData\\Local"), APP)
     if s == "Darwin":
         return os.path.expanduser("~/Library/Application Support/" + APP)
-    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "scratch-srth")
+    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "srth-sync")
 
 
 def find_code():
@@ -63,12 +63,12 @@ def _run(cmd):
 # ------------------------------------------------------------------ versions (GitHub releases)
 def list_versions(timeout=10):
     """[{tag, name, zip_url}] of the published releases (newest first). Empty when offline."""
-    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases", headers={"User-Agent": "scratch-srth-installer"})
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases", headers={"User-Agent": "srth-sync-installer"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         data = json.load(r)
     out = []
     for rel in data:
-        zip_url = next((a["browser_download_url"] for a in rel.get("assets", []) if a["name"].startswith("scratch-srth-") and a["name"].endswith(".zip")), None)
+        zip_url = next((a["browser_download_url"] for a in rel.get("assets", []) if a["name"].startswith("srth-sync-") and a["name"].endswith(".zip")), None)
         if zip_url:
             out.append({"tag": rel["tag_name"], "name": rel.get("name") or rel["tag_name"], "zip_url": zip_url})
     return out
@@ -93,7 +93,7 @@ def open_payload(version, log):
     if not info:
         raise RuntimeError(f"Version {version} was not found on GitHub.")
     log(f"Downloading {info['zip_url']} ...")
-    req = urllib.request.Request(info["zip_url"], headers={"User-Agent": "scratch-srth-installer"})
+    req = urllib.request.Request(info["zip_url"], headers={"User-Agent": "srth-sync-installer"})
     with urllib.request.urlopen(req, timeout=60) as r:
         data = r.read()
     return zipfile.ZipFile(io.BytesIO(data)), info["tag"]
@@ -167,8 +167,8 @@ def _windows_integration(dest, ver, add_to_path, log):
     except ImportError:
         return
     try:
-        key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ScratchSrth")
-        for k, v in (("DisplayName", "Scratch SRTH"), ("DisplayVersion", ver), ("InstallLocation", dest), ("Publisher", "JuanCrakYT"),
+        key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SrthSync")
+        for k, v in (("DisplayName", "SRTH Sync"), ("DisplayVersion", ver), ("InstallLocation", dest), ("Publisher", "JuanCrakYT"),
                      ("UninstallString", f'"{os.path.join(dest, "uninstall.exe")}" --uninstall --silent --dir "{dest}"')):
             winreg.SetValueEx(key, k, 0, winreg.REG_SZ, v)
         winreg.CloseKey(key)
@@ -191,10 +191,11 @@ def uninstall(dest, log=print):
     code = find_code()
     if code:
         _run([code, "--uninstall-extension", EXT_ID])
+        _run([code, "--uninstall-extension", "juancrakyt.scratch-srth"])   # name used before the rename
     if platform.system() == "Windows":
         try:
             import winreg
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ScratchSrth")
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SrthSync")
         except Exception:
             pass
     # the running uninstaller lives inside the folder: remove everything else and schedule the rest
@@ -213,11 +214,11 @@ def gui():
     from tkinter import filedialog, messagebox, ttk
 
     root = tk.Tk()
-    root.title("Scratch SRTH - Setup")
+    root.title("SRTH Sync - Setup")
     root.geometry("560x430")
     frm = ttk.Frame(root, padding=14)
     frm.pack(fill="both", expand=True)
-    ttk.Label(frm, text="Scratch SRTH", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+    ttk.Label(frm, text="SRTH Sync", font=("Segoe UI", 16, "bold")).pack(anchor="w")
     ttk.Label(frm, text="Installs the program, the Scratch VM and the VS Code extension.").pack(anchor="w", pady=(0, 10))
 
     ttk.Label(frm, text="Install folder").pack(anchor="w")
@@ -263,10 +264,10 @@ def gui():
         def work():
             try:
                 install(dir_var.get(), version, opts["vscode"].get(), opts["vm"].get(), opts["pip"].get(), opts["path"].get(), log)
-                root.after(0, lambda: messagebox.showinfo("Scratch SRTH", "Installation finished."))
+                root.after(0, lambda: messagebox.showinfo("SRTH Sync", "Installation finished."))
             except Exception as e:
                 log("ERROR: " + str(e))
-                root.after(0, lambda: messagebox.showerror("Scratch SRTH", str(e)))
+                root.after(0, lambda: messagebox.showerror("SRTH Sync", str(e)))
             root.after(0, lambda: btn.configure(state="normal"))
         threading.Thread(target=work, daemon=True).start()
     btn.configure(command=go)
@@ -274,7 +275,7 @@ def gui():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Scratch SRTH installer")
+    ap = argparse.ArgumentParser(description="SRTH Sync installer")
     ap.add_argument("--dir", default=default_dir())
     ap.add_argument("--version", default="bundled")
     ap.add_argument("--silent", action="store_true", help="no window")

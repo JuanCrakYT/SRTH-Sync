@@ -1,6 +1,6 @@
 {
   "scopeName": "source.srth",
-  "name": "Scratch SRTH",
+  "name": "SRTH Sync",
   "patterns": [
     { "name": "comment.line.srth", "match": "(?<![A-Za-z0-9_])#(?![0-9a-fA-F]{3}\\b|[0-9a-fA-F]{6}\\b).*$|//.*$" },
     { "name": "string.quoted.double.srth", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.srth", "match": "\\\\." }] },

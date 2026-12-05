@@ -14,7 +14,7 @@ NEW
 - tools/release.py (builds dist/scratch-srth-<version>.zip: program + Scratch VM + .vsix + wheel + program; --publish uses gh; --pypi uses twine),
   installer/srth_installer.py (see ROUND 8), tools/make-addon-pr.py + docs/ADDON_PR.md (upstream PR for Scratch Addons).
 - Addon ready for upstream: enabledByDefault false, versionAdded 1.46.0, beta tag, credits, English l10n only, Prettier formatting.
-- Everything is in English. License fields now GPL-3.0.
+- Everything is in English. License fields now Apache-2.0.
 
 DELETE these old files from your copy: docs/LANGUAGE.md, docs/LOGICA.md, assets/scratch-addons/addons-l10n/es/srth-sync.json
 
@@ -35,3 +35,11 @@ ROUND 8
   (.exe on Windows). GUI: folder (default %LOCALAPPDATA%\ScratchSrth), version (bundled or any GitHub release), VS Code extension, VM, PATH, pip.
   --silent for scripts, --uninstall, Apps & features entry on Windows. .github/workflows/release.yml builds Windows/macOS/Linux installers on v* tags.
 - docs/ADDON_PR.md rewritten so it only states what is in the project.
+
+ROUND 9
+- Licence is now GPL-3.0 (LICENSE = GPL-3.0 text; package.json / extension / pyproject say GPL-3.0-only).
+- Rename because of Scratch's terms: the VS Code extension is "SRTH Sync" (id juancrakyt.srth-sync, commands "SRTH: ...", sidebar "SRTH Sync"),
+  the addon is "SRTH Sync", installer files are SrthSync-Setup-*, release files srth-sync-<version>.*, default folder %LOCALAPPDATA%\SrthSync.
+  The `scratch` command name is unchanged (descriptive). The installer also uninstalls the old id juancrakyt.scratch-srth.
+- docs/ADDON_PR.md (six questions, accurate Origin sentence) and new docs/ADDON_ISSUE.md (Issue text: description, how it works, alternatives).
+- Fixed a leftover Spanish setting description in the extension package.json.

@@ -1,4 +1,4 @@
-# Scratch Conversor (`.srth`)
+# SRTH Sync (`.srth`)
 
 Write Scratch 3 projects as plain text code and keep them in sync with the Scratch editor in your browser.
 
@@ -8,7 +8,7 @@ Write Scratch 3 projects as plain text code and keep them in sync with the Scrat
 
 - **`.srth` language**: parser, compiler and decompiler. `.sb3` → folder → `.sb3` round-trips code, comments, variables, lists, monitors and assets.
 - **Live sync**: save a file in VS Code and the blocks update in the browser editor without a reload; pull changes back from the browser at any time.
-- **VS Code extension** ("Scratch SRTH"): syntax highlighting, error diagnostics, autocompletion, local server, Push / Pull / Green Flag / Stop All, diff before pulling, and a debugger panel.
+- **VS Code extension** ("SRTH Sync"): syntax highlighting, error diagnostics, autocompletion, local server, Push / Pull / Green Flag / Stop All, diff before pulling, and a debugger panel.
 - **Scratch Addons addon** ("SRTH Sync (VS Code)"): the browser side of the connection.
 - **CLI**: unpack, pack, check, create and serve projects without VS Code.
 - Pure JavaScript, no runtime dependencies. Requires Node.js 18 or newer.
@@ -16,12 +16,12 @@ Write Scratch 3 projects as plain text code and keep them in sync with the Scrat
 ## Repository layout
 
 ```
-Scratch Conversor/
+SRTH Sync/
 ├─ assets/scratch-addons/   Scratch Addons 1.45.2 + the new "srth-sync" addon (load as an unpacked extension)
 ├─ src/core/                parser, compiler, decompiler, .sb3 <-> folder, zip (pure JS, no dependencies)
 ├─ src/server/              localhost WebSocket server + browser protocol
 ├─ src/cli.js               unpack / pack / check / new / serve / green-flag / stop-all / updates
-├─ vscode-extension/        "Scratch SRTH" extension (language, highlighting, errors, autocompletion, server, push/pull, debugger)
+├─ vscode-extension/        "SRTH Sync" extension (language, highlighting, errors, autocompletion, server, push/pull, debugger)
 ├─ tests/                   automated tests
 ├─ docs/                    README.md + LOGIC.md (the full language and format reference)
 ├─ main.py / scratch.cmd    launchers (Python / Windows) -> node src/cli.js
@@ -52,16 +52,16 @@ Build and install a VSIX:
 ```
 node tools/sync-extension.js          # copies src/core, src/server and docs into vscode-extension/
 cd vscode-extension
-npx @vscode/vsce package              # produces scratch-srth-<version>.vsix
-code --install-extension scratch-srth-*.vsix
+npx @vscode/vsce package              # produces srth-sync-<version>.vsix
+code --install-extension srth-sync-*.vsix
 ```
 
-Alternatives for development: copy `vscode-extension/` to `~/.vscode/extensions/scratch-srth`, or open it in VS Code and press F5. A Marketplace release is planned for later.
+Alternatives for development: copy `vscode-extension/` to `~/.vscode/extensions/srth-sync`, or open it in VS Code and press F5. A Marketplace release is planned for later.
 
 ## Quick start
 
-1. Create a project: `python main.py new my-game` (or run **Scratch: New Project** in VS Code), or import one with `python main.py unpack game.sb3`.
-2. Open the folder in VS Code. It must contain `stage.srth`; the server starts automatically on port 8765 (**Scratch: Start Server** starts it manually).
+1. Create a project: `python main.py new my-game` (or run **SRTH: New Project** in VS Code), or import one with `python main.py unpack game.sb3`.
+2. Open the folder in VS Code. It must contain `stage.srth`; the server starts automatically on port 8765 (**SRTH: Start Server** starts it manually).
 3. Open a project at scratch.mit.edu/projects/editor with the addon enabled; the dot next to "SRTH" turns green. To start from the same project, you can load the matching `.sb3` first (`python main.py pack my-game game.sb3`).
 4. Edit a `.srth` file and save. It is compiled and pushed to the browser; on a syntax error nothing is sent and the error appears in the Problems panel.
 
@@ -85,7 +85,7 @@ The complete language and format reference is in [`docs/LOGIC.md`](docs/LOGIC.md
 | `srth.autoStart` | `true` | Start the server when a `.srth` project is opened. |
 | `srth.autoPush` | `true` | Push to the browser whenever you save a `.srth` / `data.json` file. |
 | `srth.diffOnPull` | `true` | Before applying **Pull from Browser**, show a diff of the files that would change and ask for confirmation. |
-| `srth.programFolder` | `""` | Folder of the "Scratch Conversor" program (the one containing `assets/scratch-addons`). When set, installing a version from *Versions* also updates it (browser addon, CLI, docs). Empty = only the VS Code extension is updated. |
+| `srth.programFolder` | `""` | Folder of the "SRTH Sync" program (the one containing `assets/scratch-addons`). When set, installing a version from *Versions* also updates it (browser addon, CLI, docs). Empty = only the VS Code extension is updated. |
 | `srth.allowedOrigins` | scratch.mit.edu, scratchfoundation.github.io, localhost:8601, turbowarp.org | Web origins allowed to connect to the server. |
 | `srth.checkUpdates` | `true` | Notify when there is a new commit on GitHub. |
 | `srth.updateCheckMinutes` | `10` | How often to check GitHub (minimum 5). |
@@ -93,11 +93,11 @@ The complete language and format reference is in [`docs/LOGIC.md`](docs/LOGIC.md
 
 ### Debugger panel
 
-**Scratch: Open Debugger** (or the Debugger button in the status bar / editor toolbar) opens a panel with the same interface as the Scratch Addons `debugger` addon: Logs, Threads, Performance and Timing. Data comes from the browser only while the `debugger` addon is enabled and the panel is open. Logs, performance and timing can be exported.
+**SRTH: Open Debugger** (or the Debugger button in the status bar / editor toolbar) opens a panel with the same interface as the Scratch Addons `debugger` addon: Logs, Threads, Performance and Timing. Data comes from the browser only while the `debugger` addon is enabled and the panel is open. Logs, performance and timing can be exported.
 
 ### Unofficial blocks
 
-Unrecognized blocks are reported as errors. Run **Scratch: Ignore Unrecognized Blocks (toggle, this object)** to write `"unofficial_functions": true` into that object's `data.json`; unknown blocks are then saved as unofficial functions (calls to custom blocks without a definition). `raw.opcode(...)` can create a block with any opcode. See [`docs/LOGIC.md`](docs/LOGIC.md), section 13.2.
+Unrecognized blocks are reported as errors. Run **SRTH: Ignore Unrecognized Blocks (toggle, this object)** to write `"unofficial_functions": true` into that object's `data.json`; unknown blocks are then saved as unofficial functions (calls to custom blocks without a definition). `raw.opcode(...)` can create a block with any opcode. See [`docs/LOGIC.md`](docs/LOGIC.md), section 13.2.
 
 ## CLI
 
@@ -140,11 +140,11 @@ Also: variables/lists, costumes/sounds extraction, reading and editing code and 
 
 ## Collaboration between PCs
 
-`Scratch: Connect to PC` in VS Code. The receiving PC gets a prompt with the other PC's name and address. VS Code (*Connections* view) and the Scratch addon (menu *Active PCs*) list the active PCs and Scratch tabs.
+`SRTH: Connect to PC` in VS Code. The receiving PC gets a prompt with the other PC's name and address. VS Code (*Connections* view) and the Scratch addon (menu *Active PCs*) list the active PCs and Scratch tabs.
 
 ## Releases
 
-`python tools/release.py --installer [--publish]` builds `dist/scratch-srth-<version>.zip` (program, **Scratch VM**, `.vsix`, Python wheel) and the **installer** `dist/ScratchSrth-Setup-<version>-<os>` (a `.exe` when run on Windows; the GitHub workflow `.github/workflows/release.yml` builds it for Windows, macOS and Linux on every `v*` tag). The installer lets you choose the folder (default `%LOCALAPPDATA%\ScratchSrth` on Windows) and the version (bundled, or any published GitHub release, downloaded on demand), installs the program + Scratch VM, installs the extension into VS Code, can add the folder to PATH, and registers an uninstaller. Silent mode: `ScratchSrth-Setup --silent --dir PATH --version 1.2.0`. `python tools/make-addon-pr.py <ScratchAddons checkout>` prepares the upstream addon pull request (text in `docs/ADDON_PR.md`).
+`python tools/release.py --installer [--publish]` builds `dist/srth-sync-<version>.zip` (program, **Scratch VM**, `.vsix`, Python wheel) and the **installer** `dist/SrthSync-Setup-<version>-<os>` (a `.exe` when run on Windows; the GitHub workflow `.github/workflows/release.yml` builds it for Windows, macOS and Linux on every `v*` tag). The installer lets you choose the folder (default `%LOCALAPPDATA%\SrthSync` on Windows) and the version (bundled, or any published GitHub release, downloaded on demand), installs the program + Scratch VM, installs the extension into VS Code, can add the folder to PATH, and registers an uninstaller. Silent mode: `SrthSync-Setup --silent --dir PATH --version 1.2.0`. `python tools/make-addon-pr.py <ScratchAddons checkout>` prepares the upstream addon pull request (text in `docs/ADDON_PR.md`).
 
 ## Security
 
@@ -165,4 +165,4 @@ node tests/integration.js
 
 ## License
 
-GPL-3.0. See [`LICENSE`](LICENSE).
+GPL-3.0-only. See [`LICENSE`](LICENSE).

@@ -1,4 +1,4 @@
-"""srth - run Scratch SRTH projects (folders of .srth code) inside pygame.
+"""srth - run SRTH Sync projects (folders of .srth code) inside pygame.
 
     import pygame
     import srth
@@ -28,7 +28,7 @@ _current = None
 
 
 def open(folder, autostart=True):
-    """Choose the Scratch SRTH folder. The green flag is sent on the first ``render`` (unless autostart=False)."""
+    """Choose the SRTH Sync folder. The green flag is sent on the first ``render`` (unless autostart=False)."""
     global _current
     if not _PYGAME_FIRST:
         raise ImportError("Import pygame before srth:  import pygame; import srth")

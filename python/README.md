@@ -4,7 +4,7 @@
 pip install srth
 ```
 
-Runs a **Scratch SRTH** project folder inside **pygame** and lets you read / edit it from Python. Everything needed
+Runs a **SRTH Sync** project folder inside **pygame** and lets you read / edit it from Python. Everything needed
 (the .srth compiler and a Node.js runtime) comes with the package. Import `pygame` before `srth`.
 
 ```python

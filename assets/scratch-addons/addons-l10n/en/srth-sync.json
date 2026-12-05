@@ -1,7 +1,7 @@
 {
-  "srth-sync/@name": "SRTH Sync (VS Code)",
+  "srth-sync/@name": "SRTH Sync",
   "srth-sync/@description": "Links the Scratch editor with VS Code through a local server so you can write your project as .srth text files.",
-  "srth-sync/@info-needsVsCode": "Requires the \"Scratch SRTH\" VS Code extension (https://github.com/JuanCrakYT/Scratch-Conversor). This addon only connects to a server on your own computer (127.0.0.1).",
+  "srth-sync/@info-needsVsCode": "Requires the \"SRTH Sync\" VS Code extension (https://github.com/JuanCrakYT/Scratch-Conversor). This addon only connects to a server on your own computer (127.0.0.1).",
   "srth-sync/@settings-name-port": "Server port",
   "srth-sync/@settings-name-autoconnect": "Connect automatically",
   "srth-sync/connected": "Connected to VS Code (port {port}). Click for the menu (pull / disconnect).",

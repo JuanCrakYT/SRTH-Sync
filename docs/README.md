@@ -40,8 +40,8 @@ Show Menu · Check for Updates · Versions (install / roll back) · Ignore Unrec
 ## Run, Code Runner and collaboration
 
 * `scratch run` (no arguments) starts the linked Scratch project and **stays attached**; stopping the command stops the project. `scratch run <file> <line>` runs the script whose event block is on that line. With Code Runner use `"code-runner.executorMap": { "srth": "scratch run" }`.
-* **Debugger** and **Connections** live in the Activity Bar (*Scratch SRTH* icon).
-* **Collaboration**: `Scratch: Connect to PC` links two VS Code instances; the receiving PC is asked to allow it (it shows the other PC's name and address). `.srth` / `data.json` files are shared on save and both VS Code and the Scratch addon list the active PCs.
+* **Debugger** and **Connections** live in the Activity Bar (*SRTH Sync* icon).
+* **Collaboration**: `SRTH: Connect to PC` links two VS Code instances; the receiving PC is asked to allow it (it shows the other PC's name and address). `.srth` / `data.json` files are shared on save and both VS Code and the Scratch addon list the active PCs.
 * **Python**: `pip install srth` runs a project in pygame (`import pygame` first, then `srth.open(folder)` and `srth.render(screen, center, scale)`); see `python/README.md`.
 
 ## Updates

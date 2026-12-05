@@ -1,6 +1,6 @@
 'use strict';
-// Parser sintáctico de .srth: líneas con indentación -> árbol de sentencias; expresiones -> AST.
-// Los "chunks" (bloques/variables/llamadas) se resuelven luego en el compilador.
+// .srth syntax parser: indented lines -> statement tree; expressions -> AST.
+// "Chunks" (blocks/variables/calls) are resolved later by the compiler.
 
 class SrthError extends Error {
   constructor(msg, line, col) { super(msg); this.line = line; this.col = col || 0; }
@@ -8,7 +8,7 @@ class SrthError extends Error {
 
 const isWord = c => /[A-Za-z0-9_#.]/.test(c);
 
-// Separa código y comentario. `#` = comentario sincronizado con Scratch; `//` = comentario privado (se descarta).
+// Splits code from comment. `#` = comment synced with Scratch; `//` = private comment (discarded).
 function splitComment(s) {
   let q = null;
   for (let i = 0; i < s.length; i++) {
@@ -27,7 +27,7 @@ function splitComment(s) {
   return { code: s, comment: null };
 }
 const stripComment = s => splitComment(s).code;
-// \n -> salto de línea, \\ -> barra invertida (cualquier otra secuencia se deja tal cual)
+// \n -> line break, \\ -> backslash (any other sequence is left as is)
 const unescapeComment = t => t.trim().replace(/\\(\\|n)/g, (m, c) => (c === 'n' ? '\n' : '\\'));
 const escapeComment = t => String(t).replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n');
 
@@ -41,10 +41,10 @@ function readString(s, i, line) {
     } else if (c === q) return { value: out, end: i + 1 };
     else out += c;
   }
-  throw new SrthError('Cadena sin cerrar', line);
+  throw new SrthError('Unterminated string', line);
 }
 
-// Consume un grupo balanceado desde s[i] (que es ( o [) y devuelve índice tras el cierre
+// Consumes a balanced group starting at s[i] (which is ( or [) and returns the index after the closing bracket
 function readGroup(s, i, line) {
   const open = s[i], close = open === '(' ? ')' : ']';
   let depth = 0;
@@ -54,10 +54,10 @@ function readGroup(s, i, line) {
     if (c === '(' || c === '[') depth++;
     else if (c === ')' || c === ']') { depth--; if (depth === 0) return j + 1; }
   }
-  throw new SrthError(`Falta cerrar "${open}"`, line);
+  throw new SrthError(`Missing closing bracket for "${open}"`, line);
 }
 
-// Divide por comas de nivel superior
+// Splits on top-level commas
 function splitTop(s, line) {
   const parts = []; let cur = '', depth = 0;
   for (let i = 0; i < s.length; i++) {
@@ -79,10 +79,10 @@ function tokenize(s, line) {
   while (i < s.length) {
     const c = s[i];
     if (/\s/.test(c)) { i++; continue; }
-    // número
+    // number
     let m;
     if ((m = /^\d+(\.\d+)?([eE][+-]?\d+)?/.exec(s.slice(i))) || (m = /^\.\d+([eE][+-]?\d+)?/.exec(s.slice(i)))) {
-      // si pega con letras es una palabra (p.ej. 10_x) -> chunk
+      // if glued to letters it is a word (e.g. 10_x) -> chunk
       const after = s[i + m[0].length];
       if (!(after && /[A-Za-z_]/.test(after))) { t.push({ t: 'num', v: m[0] }); i += m[0].length; continue; }
     }
@@ -91,13 +91,13 @@ function tokenize(s, line) {
       if (m) { t.push({ t: 'color', v: m[0] }); i += m[0].length; continue; }
     }
     if (c === '"' || c === "'" || /[A-Za-z_\[]/.test(c) || (/\d/.test(c))) {
-      // ¿es una cadena suelta o un chunk (nombre entre comillas seguido de ( o .)?
+      // is it a standalone string or a chunk (quoted name followed by ( or .)?
       let j = i; const segs = [];
       while (j < s.length) {
         const d = s[j];
         if (d === '"' || d === "'") {
           const r = readString(s, j, line);
-          // cadena sola (primer elemento, sin nada pegado detrás) => literal
+          // standalone string (first element, nothing glued after it) => literal
           if (segs.length === 0 && !/[(\[A-Za-z0-9_]/.test(s[r.end] || ' ')) { t.push({ t: 'str', v: r.value }); j = r.end; segs.push(null); break; }
           segs.push({ t: 's', s: r.value }); j = r.end;
         } else if (d === '(' || d === '[') {
@@ -110,7 +110,7 @@ function tokenize(s, line) {
         } else break;
       }
       if (segs.length === 1 && segs[0] === null) { i = j; continue; }
-      if (segs.length === 0) throw new SrthError(`Carácter inesperado "${c}"`, line);
+      if (segs.length === 0) throw new SrthError(`Unexpected character "${c}"`, line);
       const w = segs.length === 1 && segs[0].t === 'w' ? segs[0].s : null;
       if (w && (w === 'and' || w === 'or' || w === 'not')) t.push({ t: 'op', v: w });
       else if (w === 'true' || w === 'false') t.push({ t: 'bool', v: w === 'true' });
@@ -124,7 +124,7 @@ function tokenize(s, line) {
       const e = readGroup(s, i, line);
       t.push({ t: 'paren', s: s.slice(i + 1, e - 1) }); i = e; continue;
     }
-    throw new SrthError(`Carácter inesperado "${c}"`, line);
+    throw new SrthError(`Unexpected character "${c}"`, line);
   }
   return t;
 }
@@ -159,7 +159,7 @@ function parseExpr(s, line) {
   };
   const prim = () => {
     const t = toks[p++];
-    if (!t) throw new SrthError('Expresión incompleta', line);
+    if (!t) throw new SrthError('Incomplete expression', line);
     switch (t.t) {
       case 'num': return { k: 'num', raw: t.v, line };
       case 'str': return { k: 'str', s: t.v, line };
@@ -167,17 +167,17 @@ function parseExpr(s, line) {
       case 'bool': return { k: 'bool', v: t.v, line };
       case 'chunk': return { k: 'chunk', segs: t.segs, line };
       case 'paren': return t.s.trim() === '' ? { k: 'empty', line } : parseExpr(t.s, line);
-      default: throw new SrthError(`No se esperaba "${t.v}"`, line);
+      default: throw new SrthError(`Unexpected "${t.v}"`, line);
     }
   };
   if (toks.length === 0) return { k: 'empty', line };
   const e = orE();
-  if (p < toks.length) throw new SrthError(`Sobra "${toks[p].v || toks[p].t}" en la expresión`, line);
+  if (p < toks.length) throw new SrthError(`Unexpected "${toks[p].v || toks[p].t}" in expression`, line);
   return e;
 }
 
-// ---- líneas e indentación ----
-// Normaliza nombres de extensión con ":" y el prefijo "categoria;" fuera de las cadenas:
+// ---- lines and indentation ----
+// Normalizes extension names containing ":" and the "category;" prefix outside strings:
 //   micro:bit.xxx -> micro_bit.xxx ; wedo_2:0.xxx -> wedo_2_0.xxx ; var;set(i)to(0) -> var.set(i)to(0)
 function fixExt(code) {
   if (!/[:;]/.test(code)) return code;
@@ -242,9 +242,9 @@ function parseDef(s, line) {
       i = e;
     } else if (isWord(c)) { let k = i; while (k < s.length && isWord(s[k])) k++; labels[labels.length - 1] += s.slice(i, k); i = k; }
     else if (/\s/.test(c)) i++;
-    else throw new SrthError(`Carácter inesperado "${c}" en def`, line);
+    else throw new SrthError(`Unexpected character "${c}" in def`, line);
   }
-  // reconstruir: labels[i] antecede al param i; labels tiene params+1 entradas
+  // rebuild: labels[i] precedes param i; labels has params+1 entries
   while (labels.length < params.length + 1) labels.push('');
   return { labels: labels.slice(0, params.length + 1), params };
 }
@@ -253,25 +253,25 @@ function parseParam(it, line) {
   it = it.trim();
   let name, rest;
   if (it[0] === '"' || it[0] === "'") { const r = readString(it, 0, line); name = r.value; rest = it.slice(r.end).trim(); }
-  else { const m = /^([A-Za-z0-9_#.\-]+)\s*([\s\S]*)$/.exec(it); if (!m) throw new SrthError(`Parámetro inválido "${it}"`, line); name = m[1]; rest = m[2]; }
+  else { const m = /^([A-Za-z0-9_#.\-]+)\s*([\s\S]*)$/.exec(it); if (!m) throw new SrthError(`Invalid parameter "${it}"`, line); name = m[1]; rest = m[2]; }
   let type = 'str', def = null;
   const m2 = /^:\s*([A-Za-z]+)\s*(?:=\s*([\s\S]+))?$/.exec(rest);
-  if (rest && !m2) throw new SrthError(`Parámetro inválido "${it}"`, line);
+  if (rest && !m2) throw new SrthError(`Invalid parameter "${it}"`, line);
   if (m2) { type = m2[1].toLowerCase(); if (m2[2] !== undefined) { const e = parseExpr(m2[2], line); def = e.k === 'str' ? e.s : e.k === 'num' ? e.raw : e.k === 'bool' ? String(e.v) : ''; } }
   const isBool = ['boolean', 'bool'].includes(type);
-  if (!isBool && !['str', 'string', 'text', 'int', 'integer', 'float', 'number', 'num'].includes(type)) throw new SrthError(`Tipo de parámetro desconocido "${type}"`, line);
+  if (!isBool && !['str', 'string', 'text', 'int', 'integer', 'float', 'number', 'num'].includes(type)) throw new SrthError(`Unknown parameter type "${type}"`, line);
   return { name, bool: isBool, def };
 }
 
-// ---- árbol ----
-// Devuelve { scripts: [ { line, stmts:[stmt], } ], }
+// ---- tree ----
+// Returns { scripts: [ { line, stmts:[stmt], } ], }
 // stmt = { line, h (header), body:[stmt], elseBody:[stmt]|null, decor:[...] }
 function parse(src) {
   const lines = readLines(src);
   let pos = 0;
   const scripts = [];
 
-  // junta líneas de comentario consecutivas (mismo nivel) en un solo comentario
+  // merge consecutive comment lines (same level) into a single comment
   const takeComment = (L) => {
     let text = L.comment;
     while (pos < lines.length && lines[pos].commentOnly && lines[pos].indent === L.indent) { text += '\n' + lines[pos].comment; pos++; }
@@ -285,7 +285,7 @@ function parse(src) {
       if (L.blank) {
         if (topLevel) { stmts.push({ blank: true }); pos++; continue; }
         const nx = nextNonBlank();
-        if (!nx || (!nx.commentOnly && nx.indent < indent) || (nx.commentOnly && nx.indent < indent)) break; // la línea en blanco pertenece al nivel exterior
+        if (!nx || (!nx.commentOnly && nx.indent < indent) || (nx.commentOnly && nx.indent < indent)) break; // the blank line belongs to the outer level
         pos++; continue;
       }
       if (L.commentOnly) {
@@ -296,17 +296,17 @@ function parse(src) {
         continue;
       }
       if (L.indent < indent) break;
-      if (L.indent > indent) throw new SrthError('Indentación inesperada', L.line);
+      if (L.indent > indent) throw new SrthError('Unexpected indentation', L.line);
       pos++;
       const h = parseHeader(L.text, L.line);
       if (h.kind === 'decor') { pendingDecor.push(h); continue; }
       if (h.kind === 'else') throw new SrthError('"else" sin "if"', L.line);
       const st = { line: L.line, h, body: [], elseBody: null, decor: pendingDecor, comment: L.comment && L.comment.trim() !== '' ? L.comment : null }; pendingDecor = [];
       if (h.kind !== 'pass') {
-        // cuerpo (líneas con mayor indentación)
+        // body (lines with deeper indentation)
         const nxt = nextNonBlank();
         if (nxt && nxt.indent > indent) st.body = parseBlock(nxt.indent, false);
-        // ¿sigue un else? (se permiten comentarios/blancos entre medias; esos comentarios se descartan)
+        // does an else follow? (comments/blank lines in between are allowed; those comments are discarded)
         if (h.kind === 'if') {
           let k = pos;
           while (k < lines.length && (lines[k].blank || (lines[k].commentOnly && lines[k].indent === indent))) k++;
@@ -326,11 +326,11 @@ function parse(src) {
   const nextNonBlank = () => { for (let i = pos; i < lines.length; i++) if (!lines[i].blank) return lines[i]; return null; };
 
   const top = parseBlock(0, true);
-  // agrupar en scripts: hat/def comienza uno; sentencias sueltas consecutivas (sin línea en blanco) forman una pila
+  // group into scripts: a hat/def starts one; consecutive loose statements (no blank line) form a stack
   let cur = null;
   for (const st of top) {
     if (st.blank) { cur = null; continue; }
-    const startsScript = st.__hat; // se decide en el compilador (necesita la tabla); marcamos aquí candidatos
+    const startsScript = st.__hat; // decided by the compiler (needs the table); candidates are marked here
     scripts.push(st);
   }
   return { items: top.filter(s => !s.blank), withBlanks: top };

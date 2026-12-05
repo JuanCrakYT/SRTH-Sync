@@ -1,62 +1,53 @@
 # Scratch SRTH
 
-**Scratch SRTH** es una extensión para Visual Studio Code diseñada para trabajar con archivos `.srth` y facilitar su integración con Scratch.
+Write Scratch 3 projects as plain-text `.srth` files in Visual Studio Code and keep them in sync with the Scratch editor.
 
-Su objetivo es ofrecer herramientas de edición, sincronización y depuración dentro del entorno de desarrollo, haciendo más cómodo trabajar con proyectos de Scratch.
+## Features
 
-## Características
+- **Language support** for `.srth`: syntax highlighting, completion for every Scratch block, diagnostics, CodeLens.
+- **Scratch block colours**: every block line is tinted with its Scratch category colour (motion blue, looks purple, sound pink, events yellow, control orange, sensing light blue, operators green, variables orange, lists red-orange, My Blocks pink, pen/extensions teal). Setting `srth.blockColors`: `full` | `bar` | `text` | `off`.
+- **Sync with the browser** through the *SRTH Sync* Scratch Addons addon: **Push** (VS Code → Scratch, no reload) and **Pull** (Scratch → VS Code, with a diff review).
+- **Import / export** `.sb3` files.
+- **Run**: `Scratch: Run Script at Cursor` and the `Run script` CodeLens above every event block; green flag / stop all.
+- **Debugger** in the Activity Bar (left sidebar, *Scratch SRTH* icon): Logs, Threads, Performance and Timing, fed by the Scratch Addons `debugger` addon.
+- **Connections view** (same sidebar): the Scratch tabs connected to this PC (click one to make it the target) and the other PCs connected to you.
+- **Collaboration between PCs** (see below).
+- **Updates** from GitHub (versions list, install, roll back).
 
-### Edición de archivos `.srth`
-- Reconocimiento de archivos con extensión `.srth`.
-- Resaltado de sintaxis.
-- Autocompletado.
-- Diagnósticos para detectar posibles errores.
+## `scratch` command line
 
-### Integración con Scratch
-- Sincronización con el navegador mediante el complemento **SRTH Sync**.
-- Envío de contenido desde Visual Studio Code hacia Scratch (*Push*).
-- Obtención de contenido desde Scratch hacia Visual Studio Code (*Pull*).
+```
+scratch run                    start the linked Scratch project and stay attached; stopping the command stops the project
+scratch run <file> <line>      run the script whose event block is on that line (e.g. when_green_flag_clicked)
+scratch run <file>             run the green-flag scripts of that file
+scratch green-flag | stop-all  one-shot commands
+```
 
-### Importación y exportación
-- Importación de proyectos de Scratch desde archivos `.sb3`.
-- Exportación de contenido a archivos `.sb3`.
+### With Code Runner (Jun Han)
+Add to your settings, then use Code Runner's **Run** and **Stop** buttons:
 
-### Depuración
-- Herramientas de depuración para facilitar la revisión del contenido de los proyectos.
+```json
+"code-runner.executorMap": { "srth": "scratch run" },
+"code-runner.runInTerminal": true
+```
 
-### Actualizaciones
-- Comprobación de nuevas versiones y actualizaciones.
-- Notificaciones cuando se detectan cambios publicados en GitHub.
-- Intervalo de comprobación configurable desde los ajustes de Visual Studio Code.
+`scratch run` without arguments stays alive until you stop it, and stopping it stops the project in Scratch.
 
-## Configuración
+## Collaboration between PCs
 
-Las opciones de Scratch SRTH se encuentran en los ajustes de Visual Studio Code.
+Browsers cannot connect to other computers directly, so each PC uses its **own** VS Code, and the VS Code instances link to each other:
 
-| Ajuste                    | Descripción                                                                       |
-| ------------------------- | --------------------------------------------------------------------------------- |
-| `srth.checkUpdates`       | Activa o desactiva la comprobación de actualizaciones.                            |
-| `srth.updateCheckMinutes` | Define cada cuántos minutos se consulta GitHub. El mínimo permitido es 5 minutos. |
+1. On the PC that shares the project enable `srth.collaboration.enabled` (or just run **Scratch: Connect to PC** on the other one).
+2. On the other PC run **Scratch: Connect to PC** and type the address of the first PC (default port `8766`).
+3. The first PC shows a prompt with the **name and address of the PC** that wants to connect: *Allow* / *Deny*.
+4. Once connected, `.srth` / `data.json` files are shared when saved, the *Connections* view lists the active PCs and their Scratch tabs, and you can send **Green flag / Stop all** to another PC (**Scratch: Active PCs**). In Scratch, the SRTH menu has **Active PCs** with the same list.
 
-## Requisitos
+Costumes and sounds are not shared; only text files. Only connect to PCs you trust, on a network you trust.
 
-- Visual Studio Code.
-- La extensión Scratch SRTH.
-- El complemento SRTH Sync para las funciones de sincronización con Scratch.
+## Settings
 
-## Archivos compatibles
+`srth.blockColors`, `srth.port`, `srth.autoStart`, `srth.autoPush`, `srth.diffOnPull`, `srth.allowedOrigins`, `srth.collaboration.enabled`, `srth.collaboration.name`, `srth.collaboration.port`, `srth.checkUpdates`.
 
-| Extensión | Uso                                            |
-| --------- | ---------------------------------------------- |
-| `.srth`   | Archivos de Scratch SRTH.                      |
-| `.sb3`    | Proyectos de Scratch para importar y exportar. |
+## License
 
-## Proyecto
-
-Scratch SRTH forma parte del proyecto **Scratch-Conversor**.
-
-- [Repositorio de Scratch-Conversor](https://github.com/JuanCrakYT/Scratch-Conversor)
-
----
-
-*Scratch SRTH — Herramientas de desarrollo para Scratch desde Visual Studio Code.*
+Apache-2.0

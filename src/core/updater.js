@@ -1,5 +1,5 @@
 'use strict';
-// Actualizaciones desde GitHub: lista de commits (= versiones), instalar cualquiera (actualizar o retroceder) con copia de seguridad.
+// Updates from GitHub: list of commits (= versions), install any of them (update or roll back) with a backup.
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -17,21 +17,21 @@ function get(url, { headers = {}, timeout = 60000, redirects = 5 } = {}) {
     const req = lib.get(url, { headers: { 'User-Agent': 'scratch-srth-updater', Accept: 'application/vnd.github+json', ...headers } }, res => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
         res.resume();
-        if (!redirects) return reject(new Error('Demasiadas redirecciones'));
-        // la redirección va a otro host (codeload): no reenviar cabeceras propias
+        if (!redirects) return reject(new Error('Too many redirects'));
+        // the redirect goes to another host (codeload): do not forward our own headers
         return get(new URL(res.headers.location, url).toString(), { timeout, redirects: redirects - 1 }).then(resolve, reject);
       }
       const chunks = [];
       res.on('data', c => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
     });
-    req.setTimeout(timeout, () => req.destroy(new Error('Tiempo agotado conectando con GitHub')));
+    req.setTimeout(timeout, () => req.destroy(new Error('Timed out connecting to GitHub')));
     req.on('error', reject);
   });
 }
-const checkRepo = r => { if (!REPO_RE.test(r || '')) throw new Error(`Repositorio inválido: ${r}`); return r; };
+const checkRepo = r => { if (!REPO_RE.test(r || '')) throw new Error(`Invalid repository: ${r}`); return r; };
 
-/** Últimos commits de la rama. Con `etag` devuelve { notModified:true } si no hubo cambios. */
+/** Latest commits of the branch. With `etag` returns { notModified:true } if nothing changed. */
 async function listCommits(repo, { api = DEFAULT_API, branch, limit = 30, etag, token } = {}) {
   checkRepo(repo);
   const q = `per_page=${limit}${branch ? '&sha=' + encodeURIComponent(branch) : ''}`;
@@ -40,9 +40,9 @@ async function listCommits(repo, { api = DEFAULT_API, branch, limit = 30, etag, 
   if (token) headers.Authorization = 'Bearer ' + token;
   const r = await get(`${api}/repos/${repo}/commits?${q}`, { headers });
   if (r.status === 304) return { notModified: true, etag };
-  if (r.status === 403 || r.status === 429) throw new Error('GitHub limitó las consultas (espera unos minutos)');
-  if (r.status === 404) throw new Error(`No se encontró el repositorio ${repo} (¿es privado?)`);
-  if (r.status !== 200) throw new Error(`GitHub respondió ${r.status}`);
+  if (r.status === 403 || r.status === 429) throw new Error('GitHub rate-limited the requests (wait a few minutes)');
+  if (r.status === 404) throw new Error(`Repository ${repo} not found (is it private?)`);
+  if (r.status !== 200) throw new Error(`GitHub responded ${r.status}`);
   const list = JSON.parse(r.body.toString('utf8'));
   const commits = list.map(c => ({
     sha: c.sha, short: c.sha.slice(0, 7), message: String(c.commit.message || '').split('\n')[0],
@@ -52,17 +52,17 @@ async function listCommits(repo, { api = DEFAULT_API, branch, limit = 30, etag, 
   return { commits, etag: r.headers.etag };
 }
 
-/** Descarga el estado del repo en un commit -> Map<ruta relativa a la raíz del programa, Buffer> */
+/** Downloads the repo state at a commit -> Map<path relative to the program root, Buffer> */
 async function downloadSnapshot(repo, sha, { api = DEFAULT_API } = {}) {
   checkRepo(repo);
-  if (!SHA_RE.test(sha)) throw new Error('Versión (commit) inválida');
+  if (!SHA_RE.test(sha)) throw new Error('Invalid version (commit)');
   const r = await get(`${api}/repos/${repo}/zipball/${sha}`, { timeout: 300000 });
-  if (r.status !== 200) throw new Error(`No se pudo descargar la versión ${sha.slice(0, 7)} (HTTP ${r.status})`);
+  if (r.status !== 200) throw new Error(`Could not download version ${sha.slice(0, 7)} (HTTP ${r.status})`);
   const all = readZip(r.body);
   const names = [...all.keys()];
-  // la raíz del programa es donde está vscode-extension/package.json (tras quitar la carpeta que añade GitHub)
+  // the program root is where vscode-extension/package.json is (after stripping the folder GitHub adds)
   const marker = names.find(n => /(^|\/)vscode-extension\/package\.json$/.test(n) && n.split('/').length <= 3);
-  if (!marker) throw new Error('Esa versión no parece ser Scratch Conversor (falta vscode-extension/package.json)');
+  if (!marker) throw new Error('That version does not look like Scratch Conversor (vscode-extension/package.json is missing)');
   const root = marker.slice(0, marker.length - 'vscode-extension/package.json'.length);
   const out = new Map();
   for (const [n, d] of all) if (n.startsWith(root)) out.set(n.slice(root.length), d);
@@ -71,9 +71,9 @@ async function downloadSnapshot(repo, sha, { api = DEFAULT_API } = {}) {
 
 const within = (base, p) => { const r = path.resolve(p), b = path.resolve(base); return r === b || r.startsWith(b + path.sep); };
 
-/** Calcula qué archivos del programa (programDir) y de la extensión (extensionDir) corresponden a un snapshot */
+/** Computes which program files (programDir) and extension files (extensionDir) correspond to a snapshot */
 function plan(snapshot, { programDir, extensionDir }) {
-  const out = new Map(); // ruta absoluta -> Buffer
+  const out = new Map(); // absolute path -> Buffer
   const put = (base, rel, data) => {
     if (rel.includes('..') || rel.startsWith('/')) return;
     const abs = path.join(base, ...rel.split('/'));
@@ -83,7 +83,7 @@ function plan(snapshot, { programDir, extensionDir }) {
     if (rel.startsWith('vscode-extension/') && extensionDir) put(extensionDir, rel.slice('vscode-extension/'.length), data);
     if (programDir) {
       const top = rel.split('/')[0];
-      if (top.startsWith('.') || top === 'test' || rel === 'CAMBIOS.txt') continue; // test/ es tu proyecto; dotfiles del repo
+      if (top.startsWith('.') || top === 'test' || rel === 'CAMBIOS.txt') continue; // test/ is the user's own project; repo dotfiles
       put(programDir, rel, data);
     }
   }
@@ -92,15 +92,15 @@ function plan(snapshot, { programDir, extensionDir }) {
 
 const readState = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
 
-/** Instala un snapshot. Guarda copia de seguridad de lo que reemplaza/borra. Solo escribe lo que cambió. */
+/** Installs a snapshot. Backs up whatever it replaces/deletes. Only writes what changed. */
 function installSnapshot(snapshot, { programDir, extensionDir, backupDir, stateFile, sha, message }) {
   const target = plan(snapshot, { programDir, extensionDir });
-  if (!target.size) throw new Error('Nada que instalar (no hay carpeta de destino)');
+  if (!target.size) throw new Error('Nothing to install (no destination folder)');
   const state = readState(stateFile);
   const bases = [programDir, extensionDir].filter(Boolean);
   const backup = [], changed = [], created = [];
   for (const [abs, data] of target) {
-    let cur = null; try { cur = fs.readFileSync(abs); } catch { /* nuevo */ }
+    let cur = null; try { cur = fs.readFileSync(abs); } catch { /* new */ }
     if (cur && cur.equals(data)) continue;
     if (cur) backup.push([abs, cur]); else created.push(abs);
     changed.push([abs, data]);
@@ -108,18 +108,18 @@ function installSnapshot(snapshot, { programDir, extensionDir, backupDir, stateF
   const removed = [];
   for (const abs of state.files || []) {
     if (target.has(abs) || !bases.some(b => within(b, abs))) continue;
-    try { backup.push([abs, fs.readFileSync(abs)]); removed.push(abs); } catch { /* ya no existe */ }
+    try { backup.push([abs, fs.readFileSync(abs)]); removed.push(abs); } catch { /* no longer exists */ }
   }
   let backupFile = null;
   if (backup.length) {
     fs.mkdirSync(backupDir, { recursive: true });
-    backupFile = path.join(backupDir, `${new Date().toISOString().replace(/[:.]/g, '-')}_${(state.sha || 'sin-version').slice(0, 7)}.zip`);
+    backupFile = path.join(backupDir, `${new Date().toISOString().replace(/[:.]/g, '-')}_${(state.sha || 'no-version').slice(0, 7)}.zip`);
     const entries = backup.map(([abs], i) => [`files/${i}`, backup[i][1]]);
     entries.push(['manifest.json', Buffer.from(JSON.stringify({ from: state.sha || null, to: sha, files: backup.map(b => b[0]), created }, null, 1))]);
     fs.writeFileSync(backupFile, writeZip(entries));
   }
   for (const [abs, data] of changed) { fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, data); }
-  for (const abs of removed) { try { fs.unlinkSync(abs); } catch { /* ignorar */ } }
+  for (const abs of removed) { try { fs.unlinkSync(abs); } catch { /* ignore */ } }
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
   fs.writeFileSync(stateFile, JSON.stringify({ sha, message: message || '', installedAt: new Date().toISOString(), files: [...target.keys()] }, null, 1));
   return { sha, changed: changed.length, created: created.length, removed: removed.length, backup: backupFile, total: target.size };

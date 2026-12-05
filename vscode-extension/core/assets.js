@@ -1,8 +1,8 @@
 'use strict';
-// Detección automática de disfraces y sonidos a partir de los archivos de la carpeta de un objetivo.
-// Ningún JSON los describe: el nombre es el nombre del archivo, el orden es el natural (o un prefijo `[n] ` si es otro),
-// y el centro de rotación / resolución viajan DENTRO del propio archivo (SVG: <!--rotationCenter:x:y-->, PNG: chunk tEXt, JPG: comentario).
-// (Un `assets.json` antiguo, si existe, todavía se lee.)
+// Automatic detection of costumes and sounds from the files in a target's folder.
+// No JSON describes them: the name is the file name, the order is the natural one (or a `[n] ` prefix if it differs),
+// and the rotation center / resolution travel INSIDE the file itself (SVG: <!--rotationCenter:x:y-->, PNG: tEXt chunk, JPG: comment).
+// (A legacy `assets.json`, if present, is still read.)
 const COSTUME_EXT = ['svg', 'png', 'jpg', 'jpeg'];
 const SOUND_EXT = ['wav', 'mp3'];
 const SIDECAR = 'assets.json';
@@ -13,7 +13,7 @@ const extOf = f => (f.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
 const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = b => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const SVG_RE = /<!--\s*rotationCenter:\s*(-?[\d.eE+-]+)\s*:\s*(-?[\d.eE+-]+)\s*-->/;
-/** Lee el centro de rotación / resolución incrustados en el archivo: {cx, cy, res} o null */
+/** Reads the rotation center / resolution embedded in the file: {cx, cy, res} or null */
 function readMeta(buf, ext) {
   try {
     if (ext === 'svg') { const m = Buffer.from(buf).toString('utf8').match(SVG_RE); return m ? { cx: parseFloat(m[1]), cy: parseFloat(m[2]), res: 1 } : null; }
@@ -36,10 +36,10 @@ function readMeta(buf, ext) {
         i += 2 + len;
       }
     }
-  } catch (e) { /* sin metadatos */ }
+  } catch (e) { /* no metadata */ }
   return null;
 }
-/** Devuelve el archivo con el centro/resolución incrustados (reemplaza los anteriores) */
+/** Returns the file with the center/resolution embedded (replaces any previous ones) */
 function writeMeta(buf, ext, cx, cy, res) {
   buf = Buffer.from(buf);
   if (ext === 'svg') {
@@ -68,12 +68,12 @@ function writeMeta(buf, ext, cx, cy, res) {
   }
   return buf;
 }
-/** ¿hay que incrustar metadatos para que el archivo describa este disfraz? */
+/** Does metadata need to be embedded so the file describes this costume? */
 function needsMeta(buf, ext, cx, cy, res) {
   const { w, h } = imageInfo(Buffer.from(buf), ext);
   return !(cx === w / 2 && cy === h / 2 && (res || 1) === 1);
 }
-/** Prepara los bytes de un disfraz para escribirlos en la carpeta */
+/** Prepares a costume's bytes to be written to the folder */
 function embedCostume(buf, ext, cx, cy, res) {
   if (!['svg', 'png', 'jpg', 'jpeg'].includes(ext) || cx === undefined || cy === undefined) return Buffer.from(buf);
   const cur = readMeta(buf, ext);
@@ -102,7 +102,7 @@ function imageInfo(buf, ext) {
         i += 2 + buf.readUInt16BE(i + 2);
       }
     }
-  } catch (e) { /* tamaño desconocido */ }
+  } catch (e) { /* unknown size */ }
   return { w: 0, h: 0 };
 }
 function soundInfo(buf, ext) {
@@ -117,13 +117,13 @@ function soundInfo(buf, ext) {
       }
       return { rate: rate || 44100, sampleCount: align ? Math.floor(size / align) : 0 };
     }
-  } catch (e) { /* cabecera desconocida */ }
+  } catch (e) { /* unknown header */ }
   return { rate: 44100, sampleCount: 0 };
 }
-// prefijo de orden: `[3] nombre.ext`
+// order prefix: `[3] name.ext`
 const ORD = /^\[(\d+)\]\s*/;
 const decodeName = n => n.replace(/%([0-9A-Fa-f]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
-// caracteres que un sistema de archivos no admite viajan como %XX en el nombre del archivo (y un `%XX` literal como %25XX)
+// characters a file system does not allow travel as %XX in the file name (and a literal `%XX` as %25XX)
 const encodeName = n => String(n).replace(/%(?=[0-9A-Fa-f]{2})|[<>:"/\\|?*\u0000-\u001f]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
 const nameOf = f => decodeName(stem(f).replace(ORD, ''));
 const ordOf = f => { const m = stem(f).match(ORD); return m ? parseInt(m[1], 10) : null; };
@@ -140,7 +140,7 @@ function readSidecar(files, dir) {
   const raw = files.get((dir ? dir + '/' : '') + SIDECAR);
   if (!raw) return { costumes: [], sounds: [] };
   try { const j = JSON.parse(Buffer.from(raw).toString('utf8')); return { costumes: Array.isArray(j.costumes) ? j.costumes : [], sounds: Array.isArray(j.sounds) ? j.sounds : [] }; }
-  catch (e) { throw new Error(`${dir ? dir + '/' : ''}${SIDECAR}: JSON inválido (${e.message})`); }
+  catch (e) { throw new Error(`${dir ? dir + '/' : ''}${SIDECAR}: invalid JSON (${e.message})`); }
 }
 function build(names, exts, side, defOf) {
   const byFile = new Map(names.map(n => [n, defOf(n)]));
@@ -160,7 +160,7 @@ function build(names, exts, side, defOf) {
   for (const n of rest) out.push(byFile.get(n));
   return out;
 }
-// Devuelve { costumes, sounds } con la misma forma que antes tenía data.json
+// Returns { costumes, sounds } with the same shape data.json used to have
 function detectAssets(files, dir) {
   const pre = dir ? dir + '/' : '';
   const direct = [];
@@ -173,14 +173,14 @@ function detectAssets(files, dir) {
     sounds: build(sn, SOUND_EXT, side.sounds, f => defSound(f, get(f))),
   };
 }
-/** Nombres de archivo para una lista ordenada de nombres: añade `[n] ` solo si el orden no es el natural */
+/** File names for an ordered list of names: adds `[n] ` only if the order is not the natural one */
 function fileNames(names) {
   const nat = names.slice().sort(natural);
   const same = names.every((n, i) => n === nat[i]);
   const w = String(names.length).length;
   return names.map((n, i) => same ? n : `[${String(i + 1).padStart(w, '0')}] ${n}`);
 }
-// Firma de los assets de una carpeta (para detectar cambios que un Push de código no envía)
+// Signature of a folder's assets (to detect changes that a code Push does not send)
 function assetSignature(files, dir) {
   const a = detectAssets(files, dir);
   const crypto = require('crypto');

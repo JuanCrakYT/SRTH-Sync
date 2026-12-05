@@ -1,5 +1,5 @@
 'use strict';
-// Proyecto nuevo con la estructura que describiste (Sprite1 / pop.wav / backdrop1.svg / stage.srth)
+// New project with the standard structure (Sprite1 / pop.wav / backdrop1.svg / stage.srth)
 function wav(freq, ms, vol = 0.4, rate = 22050) {
   const n = Math.floor(rate * ms / 1000), data = Buffer.alloc(n * 2);
   for (let i = 0; i < n; i++) { const env = Math.min(1, (n - i) / (rate * 0.05)); data.writeInt16LE(Math.round(Math.sin(2 * Math.PI * freq * i / rate) * 32767 * vol * env), i * 2); }
@@ -13,7 +13,7 @@ const json = o => JSON.stringify(o, null, 4) + '\n';
 
 function newProject() {
   const f = new Map();
-  const pop = wav(880, 120), miau = wav(440, 300);
+  const pop = wav(880, 120), meow = wav(440, 300);
   f.set('data.json', json({ type: 'stage', name: 'Stage', volume: 100, current_costume: 0, tempo: 60, video_transparency: 50, video_state: 'on', text_to_speech_language: null,
     variables: {}, lists: {},
     broadcasts: [], extensions: [], monitors: [] }));
@@ -23,7 +23,7 @@ function newProject() {
   f.set('Sprite1/code.srth', '');
   f.set('Sprite1/costume1.svg', svg('<circle cx="48" cy="50" r="40" fill="#ff8c1a" stroke="#cf6a00" stroke-width="4"/><circle cx="34" cy="40" r="6" fill="#fff"/><circle cx="62" cy="40" r="6" fill="#fff"/><path d="M30 62 Q48 78 66 62" stroke="#fff" stroke-width="4" fill="none"/>'));
   f.set('Sprite1/costume2.svg', svg('<circle cx="48" cy="50" r="40" fill="#ff8c1a" stroke="#cf6a00" stroke-width="4"/><circle cx="34" cy="40" r="6" fill="#fff"/><circle cx="62" cy="40" r="6" fill="#fff"/><path d="M30 70 Q48 56 66 70" stroke="#fff" stroke-width="4" fill="none"/>'));
-  f.set('Sprite1/Miau.wav', miau.buf);
+  f.set('Sprite1/Meow.wav', meow.buf);
   f.set('Sprite1/data.json', json({ type: 'sprite', name: 'Sprite1', position: { x: 0, y: 0 }, size: 100, direction: 90, rotation_style: 'all_around', show: true, draggable: false, layer: 1,
     volume: 100, current_costume: 0, variables: {}, lists: {}, }));
   return f;

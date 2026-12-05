@@ -4,7 +4,7 @@ import { createDebuggerBridge } from "./debugger-bridge.js";
 export default async function ({ addon, console, msg }) {
   const VERSION = "1.0.0";
   let vm;
-  // El VM solo existe en el editor; esperamos a que esté listo.
+  // The VM only exists in the editor; wait until it is ready.
   for (let i = 0; i < 120; i++) {
     try {
       if (addon.tab.editorMode === "editor") {
@@ -28,7 +28,11 @@ export default async function ({ addon, console, msg }) {
     const colors = { off: "#9a9a9a", connecting: "#e6a100", on: "#33c15e" };
     indicator.dot.style.background = colors[state];
     indicator.root.title =
-      state === "on" ? msg("connected", { port: addon.settings.get("port") }) : state === "connecting" ? msg("connecting") : msg("disconnected");
+      state === "on"
+        ? msg("connected", { port: addon.settings.get("port") })
+        : state === "connecting"
+          ? msg("connecting")
+          : msg("disconnected");
   };
   const setState = (s) => {
     state = s;
@@ -96,7 +100,8 @@ export default async function ({ addon, console, msg }) {
     });
   const actionToast = (text, actions) => {
     const el = document.createElement("div");
-    el.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99999;max-width:380px;padding:12px 14px;border-radius:8px;color:#fff;font:600 13px sans-serif;box-shadow:0 2px 10px #0006;background:#4c97ff";
+    el.style.cssText =
+      "position:fixed;right:16px;bottom:16px;z-index:99999;max-width:380px;padding:12px 14px;border-radius:8px;color:#fff;font:600 13px sans-serif;box-shadow:0 2px 10px #0006;background:#4c97ff";
     const t = document.createElement("div");
     t.textContent = text;
     t.style.cssText = "white-space:pre-wrap;margin-bottom:8px";
@@ -104,7 +109,8 @@ export default async function ({ addon, console, msg }) {
     for (const a of actions.concat([{ label: msg("close"), fn: () => {} }])) {
       const b = document.createElement("button");
       b.textContent = a.label;
-      b.style.cssText = "margin-right:6px;padding:4px 10px;border:0;border-radius:4px;cursor:pointer;font:600 12px sans-serif";
+      b.style.cssText =
+        "margin-right:6px;padding:4px 10px;border:0;border-radius:4px;cursor:pointer;font:600 12px sans-serif";
       b.onclick = () => {
         el.remove();
         a.fn();
@@ -123,6 +129,67 @@ export default async function ({ addon, console, msg }) {
       toast(msg("installFailed", { error: String((e && e.message) || e) }), true);
     }
   };
+  // ---- Collaboration: PCs connected to the VS Code of this computer (browsers cannot reach other PCs directly) ----
+  let peersInfo = null;
+  const openPeers = () => {
+    const old = document.querySelector(".sa-srth-peers");
+    if (old) old.remove();
+    const box = document.createElement("div");
+    box.className = "sa-srth-peers";
+    box.style.cssText =
+      "position:fixed;inset:0;z-index:99998;background:#0007;display:flex;align-items:center;justify-content:center;font:13px sans-serif";
+    const card = document.createElement("div");
+    card.style.cssText =
+      "background:#fff;color:#575e75;border-radius:10px;width:min(520px,92vw);max-height:80vh;overflow:auto;padding:16px;box-shadow:0 4px 24px #0008";
+    const title = document.createElement("div");
+    title.textContent = msg("peersTitle");
+    title.style.cssText = "font-weight:700;font-size:15px;margin-bottom:10px";
+    card.appendChild(title);
+    const line = (text, bold) => {
+      const d = document.createElement("div");
+      d.textContent = text;
+      d.style.cssText = `margin:4px 0;${bold ? "font-weight:700" : ""}`;
+      card.appendChild(d);
+      return d;
+    };
+    if (!peersInfo || !peersInfo.enabled) line(msg("peersOff"));
+    else {
+      line(msg("peersSelf", { name: peersInfo.self }), true);
+      if (!peersInfo.peers.length) line(msg("peersNone"));
+      for (const p of peersInfo.peers) {
+        const row = document.createElement("div");
+        row.style.cssText = "border:1px solid #0002;border-radius:8px;padding:8px 10px;margin:8px 0";
+        const h = document.createElement("div");
+        h.textContent = `${p.machine} (${p.address})`;
+        h.style.fontWeight = "700";
+        const tabs = document.createElement("div");
+        tabs.textContent = p.scratch.length ? msg("peersTabs", { tabs: p.scratch.join(", ") }) : msg("peersNoScratch");
+        tabs.style.cssText = "margin:4px 0;font-size:12px";
+        row.append(h, tabs);
+        for (const [cmd, label] of [
+          ["green-flag", msg("peersGreen")],
+          ["stop-all", msg("peersStop")],
+        ]) {
+          const b = document.createElement("button");
+          b.textContent = label;
+          b.style.cssText =
+            "margin-right:6px;padding:4px 10px;border:0;border-radius:4px;cursor:pointer;background:#4c97ff;color:#fff;font:600 12px sans-serif";
+          b.onclick = () => send({ type: "peerCmd", peer: p.id, cmd });
+          row.appendChild(b);
+        }
+        card.appendChild(row);
+      }
+    }
+    const close = document.createElement("button");
+    close.textContent = msg("close");
+    close.style.cssText =
+      "margin-top:8px;padding:5px 12px;border:0;border-radius:4px;cursor:pointer;font:600 12px sans-serif";
+    close.onclick = () => box.remove();
+    card.appendChild(close);
+    box.appendChild(card);
+    box.addEventListener("click", (e) => e.target === box && box.remove());
+    document.body.appendChild(box);
+  };
   const openVersions = async () => {
     let v;
     try {
@@ -134,9 +201,11 @@ export default async function ({ addon, console, msg }) {
     if (old) old.remove();
     const box = document.createElement("div");
     box.className = "sa-srth-versions";
-    box.style.cssText = "position:fixed;inset:0;z-index:99998;background:#0007;display:flex;align-items:center;justify-content:center;font:13px sans-serif";
+    box.style.cssText =
+      "position:fixed;inset:0;z-index:99998;background:#0007;display:flex;align-items:center;justify-content:center;font:13px sans-serif";
     const card = document.createElement("div");
-    card.style.cssText = "background:#fff;color:#575e75;border-radius:10px;width:min(620px,92vw);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 4px 24px #0008";
+    card.style.cssText =
+      "background:#fff;color:#575e75;border-radius:10px;width:min(620px,92vw);max-height:80vh;display:flex;flex-direction:column;box-shadow:0 4px 24px #0008";
     const head = document.createElement("div");
     head.style.cssText = "padding:14px 16px;font-weight:700;font-size:15px;border-bottom:1px solid #ddd";
     head.textContent = msg("versionsTitle", { repo: v.repo });
@@ -160,7 +229,8 @@ export default async function ({ addon, console, msg }) {
       if (c.sha !== v.installed) {
         const b = document.createElement("button");
         b.textContent = curIdx >= 0 && i > curIdx ? msg("rollbackBtn") : msg("installBtn");
-        b.style.cssText = "padding:5px 12px;border:0;border-radius:4px;background:#4c97ff;color:#fff;cursor:pointer;font:600 12px sans-serif";
+        b.style.cssText =
+          "padding:5px 12px;border:0;border-radius:4px;background:#4c97ff;color:#fff;cursor:pointer;font:600 12px sans-serif";
         b.onclick = () => {
           box.remove();
           installVersion(c.sha);
@@ -174,7 +244,8 @@ export default async function ({ addon, console, msg }) {
     foot.style.cssText = "padding:10px 16px;text-align:right;border-top:1px solid #ddd";
     const close = document.createElement("button");
     close.textContent = msg("close");
-    close.style.cssText = "padding:5px 14px;border:1px solid #ccc;border-radius:4px;background:#fff;cursor:pointer;font:600 12px sans-serif";
+    close.style.cssText =
+      "padding:5px 14px;border:1px solid #ccc;border-radius:4px;background:#fff;cursor:pointer;font:600 12px sans-serif";
     close.onclick = () => box.remove();
     foot.appendChild(close);
     card.appendChild(foot);
@@ -188,15 +259,24 @@ export default async function ({ addon, console, msg }) {
     if (m.kind === "dbg") return dbgBridge.onNotice(m);
     if (m.kind === "commit" && m.commits && m.commits.length) {
       const c = m.commits[0];
-      actionToast(msg("newCommit", { message: c.message, sha: c.short, more: m.commits.length > 1 ? msg("andMore", { n: m.commits.length - 1 }) : "" }), [
-        { label: msg("viewVersions"), fn: openVersions },
-        { label: msg("updateNow"), fn: () => installVersion(m.latest.sha) },
-      ]);
+      actionToast(
+        msg("newCommit", {
+          message: c.message,
+          sha: c.short,
+          more: m.commits.length > 1 ? msg("andMore", { n: m.commits.length - 1 }) : "",
+        }),
+        [
+          { label: msg("viewVersions"), fn: openVersions },
+          { label: msg("updateNow"), fn: () => installVersion(m.latest.sha) },
+        ],
+      );
     } else if (m.kind === "status" && m.latest && m.installed && m.installed !== m.latest.sha) {
-      actionToast(msg("updateAvailable", { message: m.latest.message, sha: m.latest.short }), [{ label: msg("viewVersions"), fn: openVersions }]);
+      actionToast(msg("updateAvailable", { message: m.latest.message, sha: m.latest.short }), [
+        { label: msg("viewVersions"), fn: openVersions },
+      ]);
     }
   };
-  // utilidad de depuración / pruebas: window.__srthSyncPull("code" | "full")
+  // debugging / testing helper: window.__srthSyncPull("code" | "full")
   globalThis.__srthSyncPull = doPull;
   globalThis.__srthSyncVersions = { rpc, installVersion, openVersions };
 
@@ -231,6 +311,12 @@ export default async function ({ addon, console, msg }) {
     }
     if (m.binary) {
       expectBinary = m;
+      return;
+    }
+    if (m.type === "peers") {
+      peersInfo = m;
+      const open = document.querySelector(".sa-srth-peers");
+      if (open) openPeers();
       return;
     }
     if (m.type === "notice") return onNotice(m);
@@ -274,8 +360,18 @@ export default async function ({ addon, console, msg }) {
           vm.stopAll();
           reply(m.id, {});
           break;
+        case "runScript": {
+          // start a single script (by its hat block id) as if it had been clicked
+          const target =
+            m.target === "Stage" ? vm.runtime.getTargetForStage() : vm.runtime.getSpriteTargetByName(m.target);
+          if (!target || !target.blocks.getBlock(m.blockId))
+            throw new Error("That script is not in the editor yet. Save the file so it is pushed first.");
+          vm.runtime._pushThread(m.blockId, target, { stackClick: true });
+          reply(m.id, {});
+          break;
+        }
         default:
-          fail(m.id, new Error("mensaje desconocido: " + m.type));
+          fail(m.id, new Error("unknown message: " + m.type));
       }
     } catch (e) {
       fail(m.id, e);
@@ -304,7 +400,8 @@ export default async function ({ addon, console, msg }) {
       if (ws !== sock) return;
       ws = null;
       setState("off");
-      if (!manualOff && !addon.self.disabled && addon.settings.get("autoconnect")) retryTimer = setTimeout(connect, 3000);
+      if (!manualOff && !addon.self.disabled && addon.settings.get("autoconnect"))
+        retryTimer = setTimeout(connect, 3000);
     };
     sock.onclose = closed;
     sock.onerror = () => {};
@@ -319,7 +416,7 @@ export default async function ({ addon, console, msg }) {
     setState("off");
   };
 
-  // avisar al servidor de que el proyecto cambió en el navegador (con rebote)
+  // tell the server the project changed in the browser (debounced)
   let deb;
   vm.on("PROJECT_CHANGED", () => {
     clearTimeout(deb);
@@ -350,7 +447,8 @@ export default async function ({ addon, console, msg }) {
     });
     const root = document.createElement("span");
     root.className = "sa-srth-sync";
-    root.style.cssText = "display:flex;align-items:center;gap:6px;padding:0 10px;cursor:pointer;color:#fff;font-weight:bold;font-size:0.85rem;order:1";
+    root.style.cssText =
+      "display:flex;align-items:center;gap:6px;padding:0 10px;cursor:pointer;color:#fff;font-weight:bold;font-size:0.85rem;order:1";
     const dot = document.createElement("span");
     dot.style.cssText = "width:10px;height:10px;border-radius:50%;background:#9a9a9a;display:inline-block";
     const label = document.createElement("span");
@@ -382,6 +480,7 @@ export default async function ({ addon, console, msg }) {
       item(msg("menuPullFull"), () => {
         if (confirm(msg("confirmPullFull"))) doPull("full");
       });
+      item(msg("menuPeers"), openPeers);
       item(msg("menuVersions"), openVersions);
       item(msg("menuDisconnect"), () => {
         manualOff = true;

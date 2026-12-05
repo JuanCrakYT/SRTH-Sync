@@ -1,16 +1,16 @@
 {
   "name": "scratch-srth",
   "displayName": "Scratch SRTH",
-  "description": "Escribe proyectos de Scratch como código .srth y sincronízalos con el navegador (addon srth-sync).",
-  "version": "1.0.0",
+  "description": "Write Scratch projects as .srth text code and sync them with the browser (srth-sync addon).",
+  "version": "1.1.0",
   "icon": "assets/logo.png",
   "publisher": "juancrakyt",
   "repository": {
-      "type": "git",
-      "url": "https://github.com/JuanCrakYT/Scratch-Conversor"
+    "type": "git",
+    "url": "https://github.com/JuanCrakYT/Scratch-Conversor"
   },
   "readme": "README.md",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -109,6 +109,18 @@
       {
         "command": "srth.versions",
         "title": "Scratch: Versions (install / roll back)"
+      },
+      {
+        "command": "srth.collabConnect",
+        "title": "Scratch: Connect to PC (collaboration)"
+      },
+      {
+        "command": "srth.collabPeers",
+        "title": "Scratch: Active PCs"
+      },
+      {
+        "command": "srth.scratchClients",
+        "title": "Scratch: Connected Scratch Tabs"
       }
     ],
     "configuration": {
@@ -122,7 +134,7 @@
         "srth.repo": {
           "type": "string",
           "default": "JuanCrakYT/Scratch-Conversor",
-          "description": "Repositorio de GitHub (usuario/repo) del que se leen commits y versiones."
+          "description": "GitHub repository (user/repo) that commits and versions are read from."
         },
         "srth.branch": {
           "type": "string",
@@ -132,7 +144,7 @@
         "srth.programFolder": {
           "type": "string",
           "default": "",
-          "description": "Carpeta del programa 'Scratch Conversor' (la que contiene assets/scratch-addons). Si se indica, al instalar una versión también se actualiza ahí (addon del navegador, CLI, docs). Vacío = solo la extensión de VS Code."
+          "description": "'Scratch Conversor' program folder (the one containing assets/scratch-addons). If set, installing a version also updates it (browser addon, CLI, docs). Empty = VS Code extension only."
         },
         "srth.checkUpdates": {
           "type": "boolean",
@@ -142,12 +154,12 @@
         "srth.updateCheckMinutes": {
           "type": "number",
           "default": 10,
-          "description": "Cada cuántos minutos consultar GitHub (mínimo 5)."
+          "description": "How often to check GitHub, in minutes (minimum 5)."
         },
         "srth.diffOnPull": {
           "type": "boolean",
           "default": true,
-          "description": "Antes de aplicar un 'Pull from Browser', mostrar un diff de los archivos que van a cambiar y pedir confirmación."
+          "description": "Before applying a 'Pull from Browser', show a diff of the files that will change and ask for confirmation."
         },
         "srth.autoStart": {
           "type": "boolean",
@@ -157,7 +169,7 @@
         "srth.autoPush": {
           "type": "boolean",
           "default": true,
-          "description": "Enviar al navegador cada vez que guardas un archivo .srth / data.json."
+          "description": "Push to the browser every time you save a .srth / data.json file."
         },
         "srth.allowedOrigins": {
           "type": "array",
@@ -171,7 +183,39 @@
             "http://127.0.0.1:8601",
             "https://turbowarp.org"
           ],
-          "description": "Orígenes web autorizados a conectarse al servidor."
+          "description": "Web origins allowed to connect to the server."
+        },
+        "srth.collaboration.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Let other PCs ask to connect (you always get a prompt with the PC's name). Listens on the collaboration port on your network."
+        },
+        "srth.collaboration.name": {
+          "type": "string",
+          "default": "",
+          "description": "Name shown to other PCs (default: this computer's name)."
+        },
+        "srth.collaboration.port": {
+          "type": "integer",
+          "default": 8766,
+          "description": "Port used between PCs."
+        },
+        "srth.blockColors": {
+          "type": "string",
+          "enum": [
+            "full",
+            "bar",
+            "text",
+            "off"
+          ],
+          "default": "full",
+          "enumDescriptions": [
+            "Scratch colour tint + bar on every block line",
+            "Coloured bar only",
+            "Coloured text",
+            "No colours"
+          ],
+          "description": "Colour block lines like the Scratch editor."
         }
       }
     },
@@ -181,6 +225,28 @@
           "command": "srth.debugger",
           "when": "resourceLangId == srth",
           "group": "navigation"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "srthSidebar",
+          "title": "Scratch SRTH",
+          "icon": "media/icons/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "srthSidebar": [
+        {
+          "id": "srthDebugger",
+          "name": "Debugger",
+          "type": "webview"
+        },
+        {
+          "id": "srthConnections",
+          "name": "Connections"
         }
       ]
     }

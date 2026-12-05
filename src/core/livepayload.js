@@ -1,10 +1,10 @@
 'use strict';
-// Construye el mensaje "apply" (bloques expandidos + variables) que el addon aplica al VM en vivo.
+// Builds the "apply" message (expanded blocks + variables) that the addon applies to the live VM.
 const { compileProject } = require('./project');
 
 function buildApplyPayload(files, only) {
   const cp = compileProject(files, { only });
-  if (cp.errors.length) { const e = new Error('Errores de compilación'); e.details = cp.errors; throw e; }
+  if (cp.errors.length) { const e = new Error('Compilation errors'); e.details = cp.errors; throw e; }
   const targets = cp.results.map(({ t, name, res }) => {
     const d = t.data;
     const variables = [], lists = [];

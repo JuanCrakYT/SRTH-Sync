@@ -13,18 +13,18 @@ const ok = (name, src, expectOps) => {
   const r = comp(src);
   assert.deepStrictEqual(r.errors, [], `${name}: ${JSON.stringify(r.errors)}`);
   const ops = Object.values(r.blocks).map(b => b.opcode);
-  for (const o of expectOps || []) assert(ops.includes(o), `${name}: falta ${o}`);
-  // ida y vuelta texto -> bloques -> texto -> bloques
+  for (const o of expectOps || []) assert(ops.includes(o), `${name}: missing ${o}`);
+  // round trip text -> blocks -> text -> blocks
   const t2 = decompile(r.blocks, { comments: r.comments }).text;
   const r2 = comp(t2);
   assert.deepStrictEqual(r2.errors, [], `${name} (re-compilado): ${JSON.stringify(r2.errors)}\n${t2}`);
-  assert.deepStrictEqual(canonical(r.blocks, r.comments), canonical(r2.blocks, r2.comments), `${name}: canónico distinto\n${t2}`);
+  assert.deepStrictEqual(canonical(r.blocks, r.comments), canonical(r2.blocks, r2.comments), `${name}: canonical form differs\n${t2}`);
   n++;
 };
 const bad = (name, src, re) => {
   const r = comp(src);
-  assert(r.errors.length > 0, `${name}: debía fallar`);
-  assert(re.test(r.errors[0].msg), `${name}: mensaje inesperado: ${r.errors[0].msg}`);
+  assert(r.errors.length > 0, `${name}: should have failed`);
+  assert(re.test(r.errors[0].msg), `${name}: unexpected message: ${r.errors[0].msg}`);
   n++;
 };
 
@@ -46,7 +46,7 @@ when[space]key_pressed
     set["mi variable"]to(0)
 `, ['event_whenflagclicked', 'control_forever', 'event_whenkeypressed']);
 
-// una pasada por categoría
+// one pass per category
 ok('motion', `when_green_flag_clicked
     move(10)steps
     turn_right(15)degrees
@@ -238,7 +238,7 @@ ok('typos del spec', `when_i_recive[msg1]
     clear_grpahic_effects
     detele_this_clone
 `, ['event_whenbroadcastreceived', 'looks_cleargraphiceffects']);
-ok('funciones-estilo-bloque', `@warp
+ok('block-style-functions', `@warp
 def "go to:"(a: str)(b: str)costume(c: str = "x"):
     move(arg.a)steps
 
@@ -256,15 +256,15 @@ operators.pick_random(1)_to_(10)
 `, ['motion_movesteps']);
 ok('comentarios', `# comentario
 when_green_flag_clicked  // otro
-    say("# no es comentario")  # sí
+    say("# not a comment")  # yes
     set["mi variable"]to("a // b")
 `);
 
-ok('comentarios2', `# suelto arriba
-when_green_flag_clicked  # cabecera\\nsegunda línea
+ok('comentarios2', `# loose arriba
+when_green_flag_clicked  # header\\nsecond line
     switch_costume_to("none")  # cambiar a none\\n- evita verse
     # nota dentro
-    # de dos líneas
+    # two lines
     if true:  # cond
         move(10)steps
     else:
@@ -280,28 +280,28 @@ when_green_flag_clicked  # cabecera\\nsegunda línea
 }
 
 // errores
-bad('cap-forever', `when_green_flag_clicked\n    forever\n        pass\n    say("x")\n`.replace('forever\n        pass', 'forever:\n        say("a")'), /cierra el script/);
-bad('cap-stop', `when_green_flag_clicked\n    stop[all]\n    say("x")\n`, /cierra el script/);
-bad('cap-delete', `when_i_start_as_a_clone\n    delete_this_clone\n    say("x")\n`, /cierra el script/);
-bad('var-no-declarada', `when_green_flag_clicked\n    set[nope]to(1)\n`, /no declarada/);
-bad('bloque-desconocido', `when_green_flag_clicked\n    volar(3)veces\n`, /No se reconoce/);
-bad('enum-invalido', `when_green_flag_clicked\n    set_rotation_style[xx]\n`, /inválido/);
-bad('hat-anidado', `when_green_flag_clicked\n    when_green_flag_clicked\n`, /solo puede estar al inicio/);
-bad('arg-fuera', `when_green_flag_clicked\n    say(arg.z)\n`, /fuera de una función/);
-bad('cadena-abierta', `when_green_flag_clicked\n    say("hola)\n`, /Cadena sin cerrar/);
-bad('else-suelto', `when_green_flag_clicked\n    else:\n        pass\n`.replace('else:\n        pass', 'else:'), /else/);
-bad('aridad-funcion', `def f(a: str):\n    pass\n\nf(1, 2)\n`, /No se reconoce|espera/);
+bad('cap-forever', `when_green_flag_clicked\n    forever\n        pass\n    say("x")\n`.replace('forever\n        pass', 'forever:\n        say("a")'), /ends the script/);
+bad('cap-stop', `when_green_flag_clicked\n    stop[all]\n    say("x")\n`, /ends the script/);
+bad('cap-delete', `when_i_start_as_a_clone\n    delete_this_clone\n    say("x")\n`, /ends the script/);
+bad('undeclared-var', `when_green_flag_clicked\n    set[nope]to(1)\n`, /not declared/);
+bad('unknown-block', `when_green_flag_clicked\n    fly(3)times\n`, /Unrecognized block/);
+bad('invalid-enum', `when_green_flag_clicked\n    set_rotation_style[xx]\n`, /Invalid/);
+bad('nested-hat', `when_green_flag_clicked\n    when_green_flag_clicked\n`, /only be at the start/);
+bad('arg-outside', `when_green_flag_clicked\n    say(arg.z)\n`, /outside a function/);
+bad('open-string', `when_green_flag_clicked\n    say("hello)\n`, /Unterminated string/);
+bad('stray-else', `when_green_flag_clicked\n    else:\n        pass\n`.replace('else:\n        pass', 'else:'), /else/);
+bad('function-arity', `def f(a: str):\n    pass\n\nf(1, 2)\n`, /Unrecognized block|expects/);
 // el stop "other_scripts" NO cierra
 ok('stop-other', `when_green_flag_clicked\n    stop[other_scripts_in_sprite]\n    say("x")\n`);
 // --- extensiones ---
 ok('ext-music', `when_green_flag_clicked\n    play_drum("(1) Snare Drum")for(0.25)beats\n    set_instrument_to("(1) Piano")\n`, ['music_playDrumForBeats', 'music_setInstrument']);
 ok('ext-prefijo', `when_green_flag_clicked\n    music.play_drum("(1) Snare Drum")for(0.25)beats\n    mus.play_drum("(2) Bass Drum")for(1)beats\n`, ['music_playDrumForBeats']);
 ok('ext-pen', `when_green_flag_clicked\n    pen_down\n    erase_all\n    stamp\n    pen_up\n`, ['pen_penDown', 'pen_clear', 'pen_stamp', 'pen_penUp']);
-bad('ext-opcion-invalida', `when_green_flag_clicked\n    play_drum("(99) Nada")for(1)beats\n`, /Snare Drum|opciones|inválid/i);
-ok('debugger-bloques', `when_green_flag_clicked\n    log("hola")\n    warn("x")\n    start_timer("t")\n    stop_timer("t")\n`);
-// --- bloques no oficiales ---
+bad('ext-invalid-option', `when_green_flag_clicked\n    play_drum("(99) Nothing")for(1)beats\n`, /Snare Drum|Options|Invalid/i);
+ok('debugger-blocks', `when_green_flag_clicked\n    log("hello")\n    warn("x")\n    start_timer("t")\n    stop_timer("t")\n`);
+// --- unofficial blocks ---
 {
-  const f = comp(`when_green_flag_clicked\n    volar(3)veces\n`, { unofficial: true });
-  assert.deepStrictEqual(f.errors, [], 'unofficial debe aceptar bloques desconocidos'); n++;
+  const f = comp(`when_green_flag_clicked\n    fly(3)times\n`, { unofficial: true });
+  assert.deepStrictEqual(f.errors, [], 'unofficial must accept unknown blocks'); n++;
 }
-console.log(`${n} pruebas de lenguaje OK`);
+console.log(`${n} language tests OK`);

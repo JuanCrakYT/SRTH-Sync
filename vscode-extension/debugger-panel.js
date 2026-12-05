@@ -1,5 +1,5 @@
-// Depurador de Scratch dentro de VS Code: réplica de la UI del addon "debugger" de Scratch Addons
-// (Logs / Threads / Performance / Timing), alimentada por el addon srth-sync mientras el debugger está activo en el navegador.
+// Scratch debugger inside VS Code: a replica of the Scratch Addons "debugger" addon UI
+// (Logs / Threads / Performance / Timing), fed by the srth-sync addon while the debugger addon is active in the browser.
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +12,7 @@ let unread = false, pingTimer = null, statusItem = null;
 function init(context, serverGetter, status) {
   ctx = context; getServer = serverGetter; statusItem = status;
 }
-const notify = (o) => { const s = getServer(); if (s) try { s.notify({ kind: 'dbg', ...o }); } catch (e) { /* sin navegador */ } };
+const notify = (o) => { const s = getServer(); if (s) try { s.notify({ kind: 'dbg', ...o }); } catch (e) { /* no browser */ } };
 const post = (m) => { if (panel) panel.webview.postMessage(m); };
 
 /** llamado por el servidor al recibir {type:'dbg'} del navegador */
@@ -32,18 +32,26 @@ function onBrowserMessage(m) {
 function refreshStatus() { if (statusItem) statusItem.text = '$(bug)' + (unread ? ' •' : '') + ' Debugger'; }
 function onBrowserConnected() { if (panel) notify({ cmd: 'subscribe', on: true }); }
 
-function open() {
-  if (panel) { panel.reveal(); return; }
-  const media = vscode.Uri.file(path.join(ctx.extensionPath, 'media'));
-  panel = vscode.window.createWebviewPanel('srthDebugger', 'Scratch Debugger', vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
-  panel.iconPath = vscode.Uri.file(path.join(ctx.extensionPath, 'media', 'icons', 'debug.svg'));
-  panel.webview.html = html(panel.webview, media);
-  unread = false; refreshStatus();
-  notify({ cmd: 'subscribe', on: true });
-  pingTimer = setInterval(() => notify({ cmd: 'ping', t: Date.now() }), 1000);
-  panel.onDidChangeViewState(() => { if (panel && panel.visible) { unread = false; refreshStatus(); } });
-  panel.onDidDispose(() => { panel = null; clearInterval(pingTimer); notify({ cmd: 'subscribe', on: false }); });
-  panel.webview.onDidReceiveMessage(onWebviewMessage);
+/** The debugger lives in the activity bar (left sidebar): "Scratch SRTH" container > "Debugger" view. */
+function open() { return vscode.commands.executeCommand('srthDebugger.focus'); }
+
+const provider = {
+  resolveWebviewView(view) {
+    panel = view;
+    const media = vscode.Uri.file(path.join(ctx.extensionPath, 'media'));
+    view.webview.options = { enableScripts: true, localResourceRoots: [media] };
+    view.webview.html = html(view.webview, media);
+    unread = false; refreshStatus();
+    notify({ cmd: 'subscribe', on: true });
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => notify({ cmd: 'ping', t: Date.now() }), 1000);
+    view.onDidChangeVisibility(() => { if (panel && panel.visible) { unread = false; refreshStatus(); } });
+    view.onDidDispose(() => { if (panel === view) panel = null; clearInterval(pingTimer); notify({ cmd: 'subscribe', on: false }); });
+    view.webview.onDidReceiveMessage(onWebviewMessage);
+  },
+};
+function register(context) {
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider('srthDebugger', provider, { webviewOptions: { retainContextWhenHidden: true } }));
 }
 
 async function onWebviewMessage(m) {
@@ -269,4 +277,4 @@ vscode.postMessage({ cmd: 'ready' }); render();
 </script></body></html>`;
 }
 
-module.exports = { init, open, onBrowserMessage, onBrowserConnected, refreshStatus };
+module.exports = { init, register, open, onBrowserMessage, onBrowserConnected, refreshStatus };

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "srth"
+version = "1.1.0"
+description = "Run Scratch SRTH projects (.srth text code) in pygame, and read/edit them from Python"
+readme = "python/README.md"
+requires-python = ">=3.8"
+license = { text = "Apache-2.0" }
+authors = [{ name = "JuanCrakYT" }]
+keywords = ["scratch", "srth", "pygame", "scratch-vm"]
+dependencies = ["pygame>=2.1", "nodejs-wheel-binaries>=18"]
+
+[project.urls]
+Homepage = "https://github.com/JuanCrakYT/Scratch-Conversor"
+
+[project.scripts]
+srth = "srth.__main__:main"
+scratch = "srth.__main__:main"
+
+[tool.setuptools]
+package-dir = { "" = "python" }
+packages = ["srth"]
+
+[tool.setuptools.package-data]
+srth = ["_js/*.js", "_js/*/*.js", "_js/*/*/*.js"]

@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Build (and optionally publish) a Scratch SRTH release.
+
+    python tools/release.py                 build dist/scratch-srth-<version>.zip (install.py + program + .vsix + wheel)
+    python tools/release.py --publish       also create a GitHub release with `gh` (needs `gh auth login`)
+    python tools/release.py --pypi          also upload the wheel/sdist to PyPI with twine (needs a token)
+    python tools/release.py --skip-tests --no-vsix
+
+The version comes from package.json; the VS Code extension and the Python package are set to the same one.
+"""
+import argparse
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+DIST = os.path.join(ROOT, "dist")
+NPX = "npx.cmd" if os.name == "nt" else "npx"
+
+
+def sh(cmd, cwd=ROOT, check=True):
+    print("$", " ".join(cmd))
+    r = subprocess.run(cmd, cwd=cwd)
+    if check and r.returncode:
+        sys.exit(f"command failed ({r.returncode}): {' '.join(cmd)}")
+    return r.returncode == 0
+
+
+def set_version(version):
+    for rel in ("vscode-extension/package.json",):
+        p = os.path.join(ROOT, rel)
+        d = json.load(open(p, encoding="utf-8")); d["version"] = version
+        json.dump(d, open(p, "w", encoding="utf-8", newline="\n"), indent=2, ensure_ascii=False)
+    p = os.path.join(ROOT, "pyproject.toml")
+    s = open(p, encoding="utf-8").read()
+    import re
+    s = re.sub(r'(?m)^version = ".*"$', f'version = "{version}"', s, count=1)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    p = os.path.join(ROOT, "python", "srth", "__init__.py")
+    s = open(p, encoding="utf-8").read()
+    s = re.sub(r'__version__ = ".*"', f'__version__ = "{version}"', s)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--version", help="override the version (default: package.json)")
+    ap.add_argument("--skip-tests", action="store_true")
+    ap.add_argument("--no-vsix", action="store_true")
+    ap.add_argument("--publish", action="store_true")
+    ap.add_argument("--pypi", action="store_true")
+    a = ap.parse_args()
+
+    pkg = json.load(open(os.path.join(ROOT, "package.json"), encoding="utf-8"))
+    version = a.version or pkg["version"]
+    if a.version:
+        pkg["version"] = version
+        json.dump(pkg, open(os.path.join(ROOT, "package.json"), "w", encoding="utf-8", newline="\n"), indent=2)
+    set_version(version)
+
+    sh(["node", "tools/sync-extension.js"])
+    sh(["node", "tools/sync-python.js"])
+    sh(["node", "tools/gen-docs.js"], check=False)
+    if not a.skip_tests:
+        for t in ("tests/language.js", "tests/link-control.js", "tests/run-plan.js", "tests/peers.js", "tests/updater.js"):
+            if os.path.exists(os.path.join(ROOT, t)):
+                sh(["node", t])
+        sh([sys.executable, "tests/python-lib.py"])
+
+    shutil.rmtree(DIST, ignore_errors=True)
+    os.makedirs(DIST)
+    stage = os.path.join(DIST, "stage")
+    os.makedirs(stage)
+
+    # 1) VS Code extension
+    vsix = None
+    if not a.no_vsix:
+        vsix = os.path.join(DIST, f"scratch-srth-{version}.vsix")
+        if not sh([NPX, "--yes", "@vscode/vsce", "package", "--no-dependencies", "-o", vsix], cwd=os.path.join(ROOT, "vscode-extension"), check=False):
+            print("warning: the .vsix was not built (is npm / network available?)")
+            vsix = None
+    # 2) Python wheel + sdist
+    py_ok = sh([sys.executable, "-m", "build", "--outdir", DIST], check=False) or sh([sys.executable, "-m", "pip", "wheel", ".", "--no-deps", "-w", DIST], check=False)
+    for junk in ("build", "python/srth.egg-info"):
+        shutil.rmtree(os.path.join(ROOT, junk), ignore_errors=True)
+
+    # 3) program folder (what install.py copies into the fixed folder)
+    prog = os.path.join(stage, "program")
+    os.makedirs(prog)
+    for name in ("src", "docs", "package.json", "scratch.cmd", "LICENSE", "README.md", "main.py"):
+        s = os.path.join(ROOT, name)
+        d = os.path.join(prog, name)
+        shutil.copytree(s, d, ignore=shutil.ignore_patterns("__pycache__")) if os.path.isdir(s) else shutil.copy2(s, d)
+    addon = os.path.join(ROOT, "assets", "scratch-addons", "addons", "srth-sync")
+    shutil.copytree(addon, os.path.join(prog, "assets", "scratch-addons", "addons", "srth-sync"))
+    l10n = os.path.join(ROOT, "assets", "scratch-addons", "addons-l10n", "en", "srth-sync.json")
+    os.makedirs(os.path.join(prog, "assets", "scratch-addons", "addons-l10n", "en"))
+    shutil.copy2(l10n, os.path.join(prog, "assets", "scratch-addons", "addons-l10n", "en", "srth-sync.json"))
+    shutil.copy2(os.path.join(ROOT, "install.py"), stage)
+    if vsix:
+        shutil.copy2(vsix, stage)
+    for w in glob.glob(os.path.join(DIST, "*.whl")) + glob.glob(os.path.join(DIST, "*.tar.gz")):
+        shutil.copy2(w, stage)
+
+    zpath = os.path.join(DIST, f"scratch-srth-{version}.zip")
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        for base, _d, files in os.walk(stage):
+            for f in files:
+                p = os.path.join(base, f)
+                z.write(p, os.path.relpath(p, stage))
+    shutil.rmtree(stage)
+    print("Built", zpath)
+
+    if a.publish:
+        assets = [zpath] + ([vsix] if vsix else []) + glob.glob(os.path.join(DIST, "*.whl")) + glob.glob(os.path.join(DIST, "*.tar.gz"))
+        sh(["gh", "release", "create", f"v{version}", *assets, "--title", f"Scratch SRTH {version}", "--generate-notes"])
+    if a.pypi:
+        sh([sys.executable, "-m", "twine", "upload", *glob.glob(os.path.join(DIST, "*.whl")), *glob.glob(os.path.join(DIST, "*.tar.gz"))])
+
+
+if __name__ == "__main__":
+    main()

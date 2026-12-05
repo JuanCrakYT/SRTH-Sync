@@ -1,7 +1,7 @@
-// Lógica de aplicación al VM, separada para poder probarla sin navegador.
+// Logic that applies projects to the VM, kept separate so it can be tested without a browser.
 // `vm` es la instancia de scratch-vm (addon.tab.traps.vm).
 
-/** Aplica los bloques compilados (formato expandido) a los objetos del VM. */
+/** Applies the compiled blocks (expanded format) to the VM targets. */
 export function applyTargets(vm, targets) {
   const runtime = vm.runtime;
   const stage = runtime.getTargetForStage();
@@ -16,7 +16,9 @@ export function applyTargets(vm, targets) {
     return v.id;
   };
   for (const p of targets) {
-    const target = p.isStage ? stage : runtime.targets.find((t) => !t.isStage && t.isOriginal && t.sprite.name === p.name);
+    const target = p.isStage
+      ? stage
+      : runtime.targets.find((t) => !t.isStage && t.isOriginal && t.sprite.name === p.name);
     if (!target) {
       skipped.push(p.name);
       continue;
@@ -48,15 +50,16 @@ export function applyTargets(vm, targets) {
         else if (remap.has(f.id)) f.id = remap.get(f.id);
       }
     }
-    // vaciar y volver a crear los bloques del objeto
+    // clear and recreate the target's blocks
     const bl = target.blocks;
     for (const id of bl.getScripts().slice()) bl.deleteBlock(id);
     for (const id of Object.keys(bl._blocks)) delete bl._blocks[id];
     bl._scripts = [];
     for (const b of Object.values(blocks)) bl.createBlock(b);
-    // comentarios: se recrean junto con los bloques (los de bloque se enlazan con block.comment)
+    // comments: recreated along with the blocks (block comments are linked via block.comment)
     for (const id of Object.keys(target.comments || {})) delete target.comments[id];
-    for (const c of Object.values(p.comments || {})) target.createComment(c.id, c.blockId, c.text, c.x, c.y, c.width, c.height, c.minimized);
+    for (const c of Object.values(p.comments || {}))
+      target.createComment(c.id, c.blockId, c.text, c.x, c.y, c.width, c.height, c.minimized);
     if (bl.updateTargetSpecificBlocks) bl.updateTargetSpecificBlocks(target.isStage);
     bl.resetCache();
     applied.push(p.name);

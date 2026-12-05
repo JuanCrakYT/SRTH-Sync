@@ -1,6 +1,6 @@
 'use strict';
-// Conversión entre el formato comprimido de project.json (sb3) y el formato "expandido"
-// que usa scratch-vm en memoria (target.blocks._blocks).
+// Conversion between the compressed project.json format (sb3) and the "expanded" format
+// that scratch-vm uses in memory (target.blocks._blocks).
 const PRIM = { 4: ['math_number', 'NUM'], 5: ['math_positive_number', 'NUM'], 6: ['math_whole_number', 'NUM'], 7: ['math_integer', 'NUM'],
   8: ['math_angle', 'NUM'], 9: ['colour_picker', 'COLOUR'], 10: ['text', 'TEXT'], 11: ['event_broadcast_menu', 'BROADCAST_OPTION'],
   12: ['data_variable', 'VARIABLE'], 13: ['data_listcontents', 'LIST'] };
@@ -25,7 +25,7 @@ function expandBlocks(comp) {
     return bid;
   };
   for (const [id, blk] of Object.entries(comp)) {
-    if (Array.isArray(blk)) { // primitivo de nivel superior
+    if (Array.isArray(blk)) { // top-level primitive
       const bid = prim(blk, null); out[id] = out[bid]; out[id].id = id; delete out[bid]; continue;
     }
     const b = { id, opcode: blk.opcode, inputs: {}, fields: {}, next: blk.next || null, topLevel: !!blk.topLevel, parent: blk.parent || null, shadow: !!blk.shadow };
@@ -39,7 +39,7 @@ function expandBlocks(comp) {
     }
     out[id] = b;
   }
-  // inputs (segunda pasada: necesitan ids de padre ya existentes)
+  // inputs (second pass: they need parent ids that already exist)
   for (const [id, blk] of Object.entries(comp)) {
     if (Array.isArray(blk)) continue;
     const b = out[id];
@@ -51,10 +51,10 @@ function expandBlocks(comp) {
       else if (kind === 2) { res.block = toId(inp[1]); }
       else { res.block = toId(inp[1]); res.shadow = inp[2] === undefined ? null : toId(inp[2]); }
       b.inputs[inName] = res;
-      for (const rid of [res.block, res.shadow]) if (rid && out[rid] && Array.isArray(inp[1]) === false) { /* parent ya fijado por sb3 */ }
+      for (const rid of [res.block, res.shadow]) if (rid && out[rid] && Array.isArray(inp[1]) === false) { /* parent already set by sb3 */ }
     }
   }
-  // fijar parent de primitivos de input = su bloque padre (ya hecho en prim)
+  // the parent of input primitives = their parent block (already done in prim)
   return out;
 }
 

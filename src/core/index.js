@@ -8,6 +8,7 @@ module.exports = {
   zip: require('./zip'),
   blocks: require('./blocks'),
   extensions: require('./extensions'),
+  run: require('./run'),
   canonical: require('./canonical').canonical,
 };
 Object.assign(module.exports, require('./fsutil'), { template: require('./template'), livepayload: require('./livepayload') });

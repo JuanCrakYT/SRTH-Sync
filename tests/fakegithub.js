@@ -1,5 +1,5 @@
 'use strict';
-// Servidor HTTP que imita lo mínimo de la API de GitHub (commits + zipball) para probar el actualizador sin red.
+// HTTP server that mimics the bare minimum of the GitHub API (commits + zipball) to test the updater offline.
 const http = require('http');
 const { writeZip } = require('../src/core/zip');
 const SHA1 = '1'.repeat(40), SHA2 = '2'.repeat(40), SHA3 = '3'.repeat(40);

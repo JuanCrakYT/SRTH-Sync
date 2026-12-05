@@ -1,19 +1,19 @@
 'use strict';
-// Extensiones nativas de Scratch 3 (music, pen, video sensing, face sensing, text to speech, translate, makey makey,
-// micro:bit, force & acceleration, LEGO EV3, LEGO BOOST, WeDo 2.0) + addon Debugger de Scratch Addons.
-// Obtenidos del proyecto "All_Extensions.sb3" y de scratch-vm. Las opciones son exactamente las de Scratch.
+// Native Scratch 3 extensions (music, pen, video sensing, face sensing, text to speech, translate, makey makey,
+// micro:bit, force & acceleration, LEGO EV3, LEGO BOOST, WeDo 2.0) + the Scratch Addons Debugger addon.
+// Taken from the "All_Extensions.sb3" project and from scratch-vm. The options are exactly Scratch's.
 const mk = (...pairs) => { const o = {}; for (let i = 0; i < pairs.length; i += 2) o[pairs[i]] = pairs[i + 1]; return o; };
 const seq = (from, to, f) => { const o = {}; for (let i = from; i <= to; i++) { const [k, v] = f(i); o[k] = v; } return o; };
 
-// nombre en el código (prefijo "nombre." / "nombre;") -> clave interna de categoría
+// name in the code (prefix "name." / "name;") -> internal category key
 const EXT_NAMES = {
   music: 'music', pen: 'pen', video_sensing: 'video_sensing', face_sensing: 'face_sensing', text2speech: 'text2speech', translate: 'translate',
   makey_makey: 'makey_makey', 'micro:bit': 'micro_bit', force_and_acceleration: 'force_and_acceleration', lego_ev3: 'lego_ev3', lego_boost: 'lego_boost',
   'wedo_2:0': 'wedo_2_0', debugger: 'debugger',
 };
-// nombre que imprime el decompilador para cada categoría
+// name the decompiler prints for each category
 const EXT_DISPLAY = { micro_bit: 'micro:bit', wedo_2_0: 'wedo_2:0' };
-// Alias adicionales aceptados como prefijo
+// Additional aliases accepted as a prefix
 const EXT_ALIASES = { micro_bit: 'micro_bit', microbit: 'micro_bit', wedo_2_0: 'wedo_2_0', wedo2: 'wedo_2_0', wedo_2: 'wedo_2_0', wedo: 'wedo_2_0', force: 'force_and_acceleration', ev3: 'lego_ev3', boost: 'lego_boost', gdx: 'force_and_acceleration', makey: 'makey_makey', video: 'video_sensing', face: 'face_sensing', tts: 'text2speech' };
 
 const L = {
@@ -29,7 +29,7 @@ const UDLR_ANY = { ...UDLR, any: 'any' };
 const MOTORS_BOOST = { A: 'A', B: 'B', C: 'C', D: 'D', AB: 'AB', ABCD: 'ABCD' };
 const WEDO_MOTORS = { motor: 'motor', 'motor A': 'motor A', 'motor B': 'motor B', 'all motors': 'all motors' };
 
-// menús: nombre -> { op: bloque shadow, field, vals: etiqueta->valor, def, strict }
+// menus: name -> { op: shadow block, field, vals: label->value, def, strict }
 const M = (op, field, vals, def) => ({ op, field, vals, def, strict: true });
 const MENUS = {
   drum: M('music_menu_DRUM', 'DRUM', seq(1, 18, i => [`(${i}) ${L.drum[i - 1]}`, String(i)]), '1'),
@@ -66,17 +66,17 @@ const MENUS = {
   wtilt: M('wedo2_menu_TILT_DIRECTION', 'TILT_DIRECTION', UDLR, 'up'),
   wtiltany: M('wedo2_menu_TILT_DIRECTION_ANY', 'TILT_DIRECTION_ANY', UDLR_ANY, 'up'),
 };
-// campos directos (dropdown dentro del bloque, sin shadow): [nombre]
+// direct fields (dropdown inside the block, no shadow): [name]
 const ENUMS = {
   facepart: { nose: '2', mouth: '3', left_eye: '0', right_eye: '1', between_eyes: '6', left_ear: '4', right_ear: '5', top_of_head: '7' },
   facetilt: { left: 'left', right: 'right' },
 };
-// tipos de valor especiales: [opcode shadow, campo]
+// special value types: [shadow opcode, field]
 const TYPES = { note: ['note', 'NOTE'], matrix: ['matrix', 'MATRIX'] };
 
-// [opcode, categoría, tipo, patrón, alias[]]
+// [opcode, category, kind, pattern, alias[]]
 const T = [
-  // música
+  // music
   ['music_playDrumForBeats', 'music', 'stack', 'play_drum(DRUM:@drum)for(BEATS:num)beats'],
   ['music_restForBeats', 'music', 'stack', 'rest_for(BEATS:num)beats'],
   ['music_playNoteForBeats', 'music', 'stack', 'play_note(NOTE:note)for(BEATS:num)beats'],
@@ -169,7 +169,7 @@ const T = [
   ['wedo2_getTiltAngle', 'wedo_2_0', 'reporter', 'wedo_2:0.tilt_angle(TILT_DIRECTION:@wtilt)'],
 ];
 
-// Bloques del addon "Debugger" (Scratch Addons): llamadas a procedimientos con nombres ocultos (U+200B), sin definición.
+// Blocks of the "Debugger" addon (Scratch Addons): procedure calls with hidden names (U+200B), with no definition.
 const Z = '​​';
 const DEBUGGER = [
   { labels: ['breakpoint'], proccode: `${Z}breakpoint${Z}`, params: [] },
@@ -180,7 +180,7 @@ const DEBUGGER = [
   { labels: ['stop_timer', ''], proccode: `${Z}stop timer${Z} %s`, params: [{ name: 'label', bool: false }] },
 ].map(f => ({ ...f, warp: false, argIds: f.params.map((p, i) => 'sa_dbg_' + i), implicit: 'debugger' }));
 
-// Opciones/avisos para el editor: lista legible de cada menú
+// Options/hints for the editor: readable list of each menu
 const menuOptions = name => (MENUS[name] ? Object.keys(MENUS[name].vals) : ENUMS[name] ? Object.keys(ENUMS[name]) : []);
 
 module.exports = { EXT_NAMES, EXT_DISPLAY, EXT_ALIASES, MENUS, ENUMS, TYPES, T, DEBUGGER, menuOptions };

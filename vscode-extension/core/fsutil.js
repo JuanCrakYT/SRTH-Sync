@@ -17,7 +17,7 @@ function readFolder(dir, overrides) {
 function writeFolder(dir, files) {
   for (const [rel, data] of files) {
     const p = path.join(dir, ...rel.split('/'));
-    if (!path.resolve(p).startsWith(path.resolve(dir) + path.sep)) throw new Error('Ruta insegura: ' + rel);
+    if (!path.resolve(p).startsWith(path.resolve(dir) + path.sep)) throw new Error('Unsafe path: ' + rel);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, data);
   }

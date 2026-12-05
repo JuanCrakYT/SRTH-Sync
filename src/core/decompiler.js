@@ -66,7 +66,7 @@ class Decompiler {
   }
   menuName(menu, v) {
     for (const [k, iv] of Object.entries(menu.vals)) if (iv === v && (menu.name !== 'keyopt' || true)) return IDENT.test(k) && !RESERVED.has(k) ? canonKey(menu, k, v) : q(k);
-    if (menu.strict && v !== '') this.warnings.push(`Opción no estándar "${v}" en el menú ${menu.name} (activa "unofficial_functions" en data.json si la necesitas)`);
+    if (menu.strict && v !== '') this.warnings.push(`Non-standard option "${v}" in menu ${menu.name} (enable "unofficial_functions" in data.json if you need it)`);
     return q(v);
   }
   fieldStr(sl, f) {
@@ -76,7 +76,7 @@ class Decompiler {
       const en = t.slice(1);
       const k = B.ENUM_CANON[en] && B.ENUM_CANON[en][v];
       if (k !== undefined) return k;
-      this.warnings.push(`Valor de campo no estándar "${v}" (${sl.name})`);
+      this.warnings.push(`Non-standard field value "${v}" (${sl.name})`);
       return q(v);
     }
     return IDENT.test(v) ? v : q(v);
@@ -92,7 +92,7 @@ class Decompiler {
     if (bin) {
       const t = B.OPSLOT[op];
       const isLogic = bin.sym === 'and' || bin.sym === 'or';
-      const lp = isLogic ? 99 : bin.prec === 4 ? 5 : bin.prec;       // hijos de and/or: siempre con paréntesis si son operadores
+      const lp = isLogic ? 99 : bin.prec === 4 ? 5 : bin.prec;       // children of and/or: always parenthesized if they are operators
       const rp = isLogic ? 99 : bin.prec === 4 ? 5 : bin.prec + 1;
       s = `${this.inputStr(b, bin.a, t, lp)} ${bin.sym} ${this.inputStr(b, bin.b, t, rp)}`;
       return this.prec(b) < minPrec ? `(${s})` : s;
@@ -134,10 +134,10 @@ class Decompiler {
     return out;
   }
   raw(b) {
-    this.warnings.push(`Bloque sin soporte nativo: ${b.opcode} (se emite como raw.)`);
+    this.warnings.push(`Block without native support: ${b.opcode} (emitted as raw.)`);
     const parts = [];
     for (const [n, i] of Object.entries(b.inputs)) {
-      if (/^SUBSTACK/.test(n)) { this.warnings.push(`raw.${b.opcode}: el cuerpo (${n}) no se puede representar`); continue; }
+      if (/^SUBSTACK/.test(n)) { this.warnings.push(`raw.${b.opcode}: the body (${n}) cannot be represented`); continue; }
       parts.push(`${n}=${this.inputStr(b, n, 'text')}`);
     }
     for (const [n, f] of Object.entries(b.fields)) parts.push(`${n}:${q(f.value)}`);
@@ -187,7 +187,7 @@ class Decompiler {
       case 'control_repeat_until': out.push(`${pad}repeat_until ${this.inputStr(b, 'CONDITION', 'bool')}:${this.trail(b)}`); this.body(b, 'SUBSTACK', indent, out); return;
       case 'control_wait_until': out.push(`${pad}wait_until ${this.inputStr(b, 'CONDITION', 'bool')}${this.trail(b)}`); return;
       case 'procedures_call': {
-        // bloque "note": llamada sin definición cuyo único contenido es su comentario -> línea de comentario
+        // "note" block: a call with no definition whose only content is its comment -> comment line
         const ct = this.commentText(b);
         if (b.mutation.proccode === 'note' && ct !== null && !this.procs.has('note')) { out.push(`${pad}# ${escapeComment(ct)}`); return; }
         out.push(pad + this.call(b) + this.trail(b)); return;
@@ -218,10 +218,10 @@ class Decompiler {
       info.warp = m.warp === 'true' || m.warp === true;
       this.procs.set(m.proccode, info);
     }
-    // comentarios sueltos (sin bloque) -> líneas de comentario en la columna 0
+    // loose comments (no block) -> comment lines at column 0
     for (const c of Object.values(this.comments)) {
       const tb = c.blockId ? this.get(c.blockId) : null;
-      if (tb && tb.shadow) { this.warnings.push('Comentario sobre un bloque interno (no representable) omitido'); continue; }
+      if (tb && tb.shadow) { this.warnings.push('Comment on an inner block (not representable) omitted'); continue; }
       if (!tb && String(c.text).trim() !== '') tops.push({ isComment: true, text: String(c.text).trim(), x: c.x || 0, y: c.y || 0 });
     }
     tops.sort((a, b) => (Math.round((a.x || 0) / 540) - Math.round((b.x || 0) / 540)) || ((a.y || 0) - (b.y || 0)));

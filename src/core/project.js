@@ -1,5 +1,5 @@
 'use strict';
-// .sb3  <->  carpeta de proyecto (Map<ruta, Buffer|string>)  y  compilación del proyecto completo.
+// .sb3  <->  project folder (Map<path, Buffer|string>)  and  compilation of the whole project.
 const crypto = require('crypto');
 const { readZip, writeZip } = require('./zip');
 const sb3 = require('./sb3');
@@ -26,11 +26,11 @@ function uniq(used, base, ext) {
   return f;
 }
 
-// ---------------------------------------------------------------- sb3 -> carpeta
+// ---------------------------------------------------------------- sb3 -> folder
 function unpackSb3(buf) {
   const zip = readZip(buf);
   const pj = zip.get('project.json');
-  if (!pj) throw new Error('El .sb3 no contiene project.json');
+  if (!pj) throw new Error('The .sb3 does not contain project.json');
   return unpackProject(JSON.parse(pj.toString('utf8')), md5ext => zip.get(md5ext));
 }
 
@@ -52,16 +52,16 @@ function unpackProject(proj, getAsset) {
     dec.warnings.forEach(w => warnings.push(`${t.name}: ${w}`));
     files.set(prefix + (t.isStage ? 'stage.srth' : 'code.srth'), dec.text);
     const used = new Set(['code.srth', 'data.json', 'stage.srth', SIDECAR]);
-    // los archivos se detectan solos al leer la carpeta: nombre = archivo, orden natural (o prefijo `[n] `),
-    // centro de rotación / resolución dentro del propio archivo. No se escribe ningún JSON para ellos.
+    // files are detected automatically when reading the folder: name = file, natural order (or `[n] ` prefix),
+    // rotation center / resolution inside the file itself. No JSON is written for them.
     const place = (items, isCostume) => {
-      const stems = new Set(), names = items.map(c => { let n = sanitize(encodeName(c.name)), k = 2; const b = n; while (stems.has(n.toLowerCase())) { n = `${b} (${k++})`; warnings.push(`${t.name}: "${c.name}" choca con otro nombre sin distinguir mayúsculas; el archivo se llamará "${n}" y el nombre cambiará al volver a empaquetar`); } stems.add(n.toLowerCase()); return n; });
+      const stems = new Set(), names = items.map(c => { let n = sanitize(encodeName(c.name)), k = 2; const b = n; while (stems.has(n.toLowerCase())) { n = `${b} (${k++})`; warnings.push(`${t.name}: "${c.name}" collides with another name when case is ignored; the file will be named "${n}" and the name will change when repacking`); } stems.add(n.toLowerCase()); return n; });
       const files2 = fileNames(names);
       items.forEach((c, i) => {
         const ext = c.dataFormat;
         let data = getAsset(c.md5ext || `${c.assetId}.${c.dataFormat}`);
         const file = uniq(used, files2[i].replace(/\.+$/, ''), '.' + ext);
-        if (!data) { warnings.push(`${t.name}: falta el asset ${isCostume ? 'del disfraz' : 'del sonido'} "${c.name}"`); return; }
+        if (!data) { warnings.push(`${t.name}: missing asset for ${isCostume ? 'costume' : 'sound'} "${c.name}"`); return; }
         if (isCostume) data = embedCostume(data, ext, c.rotationCenterX, c.rotationCenterY, c.bitmapResolution);
         files.set(prefix + file, data);
       });
@@ -97,11 +97,11 @@ function unpackProject(proj, getAsset) {
   return { files, warnings };
 }
 
-// ---------------------------------------------------------------- carpeta -> modelo compilado
+// ---------------------------------------------------------------- folder -> compiled model
 function listTargets(files) {
   const rootData = files.get('data.json');
-  if (!rootData) throw new Error('Falta data.json en la raíz del proyecto (datos del Stage)');
-  // disfraces y sonidos: se detectan en la carpeta (data.json antiguo con costumes/sounds sigue funcionando)
+  if (!rootData) throw new Error('Missing data.json in the project root (Stage data)');
+  // costumes and sounds: detected in the folder (a legacy data.json with costumes/sounds still works)
   const withAssets = (dir, data) => { const a = detectAssets(files, dir); if (!data.costumes) data.costumes = a.costumes; if (!data.sounds) data.sounds = a.sounds; return data; };
   const out = [{ dir: '', data: withAssets('', JSON.parse(rootData.toString())), codePath: 'stage.srth', isStage: true }];
   const seen = new Set();
@@ -132,7 +132,7 @@ function compileProject(files, opts = {}) {
   for (const n of stageT.data.broadcasts || []) broadcasts[n] = idFor('Stage', 'broadcast', n, 'broadcast_msg');
   const errors = [], warnings = [];
   const results = [];
-  const only = opts.only; // nombre de target a compilar (opcional)
+  const only = opts.only; // name of the target to compile (optional)
   for (const t of targets) {
     const name = t.data.name || t.dir || 'Stage';
     if (only && name !== only) continue;
@@ -146,7 +146,7 @@ function compileProject(files, opts = {}) {
       name, isStage: t.isStage, vars: t.isStage ? gVars : lv, lists: t.isStage ? gLists : ll,
       globalVars: t.isStage ? gVars : gVars, globalLists: t.isStage ? gLists : gLists, broadcasts, idFor, autoDeclare: opts.autoDeclare !== false, unofficial: !!(t.data && (t.data.unofficial_functions || t.data.ignore_unknown_blocks)), salt: 't' + results.length + '_',
     });
-    // compileTarget para Stage: vars === globalVars (mismo objeto); para sprites, lookups caen a globales
+    // compileTarget for Stage: vars === globalVars (same object); for sprites, lookups fall back to globals
     res.errors.forEach(e => errors.push({ target: name, file: t.codePath, ...e }));
     res.warnings.forEach(e => warnings.push({ target: name, file: t.codePath, ...e }));
     results.push({ t, name, res, lv, ll });
@@ -154,11 +154,11 @@ function compileProject(files, opts = {}) {
   return { targets, results, errors, warnings, gVars, gLists, broadcasts, idFor };
 }
 
-// ---------------------------------------------------------------- carpeta -> sb3
+// ---------------------------------------------------------------- folder -> sb3
 function packFolder(files) {
   const cp = compileProject(files);
   if (cp.errors.length) {
-    const e = new Error('Errores de compilación:\n' + cp.errors.map(x => `  ${x.file}:${x.line}: ${x.msg}`).join('\n'));
+    const e = new Error('Compilation errors:\n' + cp.errors.map(x => `  ${x.file}:${x.line}: ${x.msg}`).join('\n'));
     e.details = cp.errors; throw e;
   }
   const assets = new Map();
@@ -181,12 +181,12 @@ function packFolder(files) {
     const cloud = new Set(d.cloud_variables || []);
     for (const [n, v] of Object.entries(d.variables || {})) { const id = vt(n, t.isStage ? 'global' : 'local'); variables[id] = cloud.has(n) ? [n, v, true] : [n, v]; idByRef.set(`${t.isStage ? '' : name}\u0000${n}`, id); }
     for (const [n, v] of Object.entries(d.lists || {})) { lists[lt(n, t.isStage ? 'global' : 'local')] = [n, v]; idByRef.set(`${t.isStage ? '' : name}\u0000${n}`, lt(n, t.isStage ? 'global' : 'local')); }
-    // variables declaradas automáticamente durante la compilación
+    // variables declared automatically during compilation
     for (const x of res.declared.vars) { const id = x.id; variables[id] = [x.name, 0]; }
     for (const x of res.declared.lists) { lists[x.id] = [x.name, []]; }
     const costumes = (d.costumes || []).map(c => {
       const f = files.get((t.dir ? t.dir + '/' : '') + c.file);
-      if (!f) throw new Error(`Falta el archivo de disfraz "${c.file}" en ${t.dir || 'raíz'}`);
+      if (!f) throw new Error(`Missing costume file "${c.file}" in ${t.dir || 'root'}`);
       const ext = c.file.split('.').pop().toLowerCase();
       const { h, n } = addAsset(Buffer.from(f), ext);
       const o = { assetId: h, name: c.name, md5ext: n, dataFormat: ext };
@@ -196,7 +196,7 @@ function packFolder(files) {
     });
     const sounds = (d.sounds || []).map(s => {
       const f = files.get((t.dir ? t.dir + '/' : '') + s.file);
-      if (!f) throw new Error(`Falta el archivo de sonido "${s.file}" en ${t.dir || 'raíz'}`);
+      if (!f) throw new Error(`Missing sound file "${s.file}" in ${t.dir || 'root'}`);
       const ext = s.file.split('.').pop().toLowerCase();
       const { h, n } = addAsset(Buffer.from(f), ext);
       return { assetId: h, name: s.name, dataFormat: ext, rate: s.rate, sampleCount: s.sampleCount, md5ext: n };

@@ -1,6 +1,6 @@
 'use strict';
-// Fusiona un proyecto traído del navegador con los archivos locales conservando comentarios/formato
-// del código .srth cuando el código es semánticamente idéntico.
+// Merges a project pulled from the browser with the local files, keeping the comments/formatting
+// of the .srth code when the code is semantically identical.
 const { compileProject } = require('./project');
 const { canonical } = require('./canonical');
 
@@ -14,7 +14,7 @@ function canonByTarget(files) {
   return out;
 }
 
-/** Devuelve { write: Map<ruta, Buffer|string>, kept: [rutas de código conservadas] } */
+/** Returns { write: Map<path, Buffer|string>, kept: [paths of code kept] } */
 function mergePull(oldFiles, newFiles) {
   const write = new Map(), kept = [];
   const oc = oldFiles.has('data.json') ? canonByTarget(oldFiles) : null;

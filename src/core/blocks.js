@@ -1,9 +1,9 @@
 'use strict';
 const X = require('./extensions');
-// Tabla de bloques de Scratch 3 (inglés) -> sintaxis .srth
-// Notación del patrón: texto literal tal como se escribe; (NAME:tipo) = slot de valor;
-// [NAME:tipo] = dropdown de campo. Tipos de valor: num pos whole int angle text color bool any msg
-// '@menu' = input con menú (shadow), '$enum' = campo enumerado, var/list/message/free = campos libres.
+// Table of Scratch 3 blocks (English) -> .srth syntax
+// Pattern notation: literal text exactly as written; (NAME:type) = value slot;
+// [NAME:type] = field dropdown. Value types: num pos whole int angle text color bool any msg
+// '@menu' = input with a menu (shadow), '$enum' = enumerated field, var/list/message/free = free-form fields.
 
 const CATS = {
   motion: 'motion', mot: 'motion', looks: 'looks', loo: 'looks', sound: 'sound', sou: 'sound',
@@ -11,7 +11,7 @@ const CATS = {
   operators: 'operators', ope: 'operators', variables: 'variables', var: 'variables',
   list: 'list', lis: 'list', pen: 'pen',
 };
-// extensiones: nombre completo, 3 primeras letras (si no chocan con otra extensión) y alias
+// extensions: full name, first 3 letters (if they do not collide with another extension) and aliases
 {
   const full = {};
   for (const [n, cat] of Object.entries(X.EXT_NAMES)) full[n.replace(/:/g, '_')] = cat;
@@ -19,8 +19,8 @@ const CATS = {
   const by3 = {};
   for (const cat of Object.values(X.EXT_NAMES)) { const k = cat.slice(0, 3); (by3[k] = by3[k] || new Set()).add(cat); }
   for (const [k, set] of Object.entries(by3)) {
-    if (CATS[k] && CATS[k] !== [...set][0]) continue;       // ya es de una categoría base (mot, loo...)
-    CATS[k] = set.size === 1 ? [...set][0] : '?' + [...set].join('/');   // '?...' = ambiguo: hay que escribir el nombre completo
+    if (CATS[k] && CATS[k] !== [...set][0]) continue;       // already belongs to a base category (mot, loo...)
+    CATS[k] = set.size === 1 ? [...set][0] : '?' + [...set].join('/');   // '?...' = ambiguous: the full name must be written
   }
 }
 
@@ -46,7 +46,7 @@ const ENUMS = {
   prop: { 'backdrop_#': 'backdrop #', backdrop_name: 'backdrop name', volume: 'volume', x_position: 'x position', y_position: 'y position', direction: 'direction', 'costume_#': 'costume #', costume_name: 'costume name', size: 'size' },
 };
 Object.assign(ENUMS, X.ENUMS);
-// canon de impresión para duplicados (alias): el primero que aparece con ese valor interno
+// print canon for duplicates (aliases): the first one that appears with that internal value
 const ENUM_CANON = {};
 for (const [n, m] of Object.entries(ENUMS)) {
   ENUM_CANON[n] = {};
@@ -77,7 +77,7 @@ const NUMTYPE = { num: ['math_number', 'NUM', 4], pos: ['math_positive_number', 
   int: ['math_integer', 'NUM', 7], angle: ['math_angle', 'NUM', 8], color: ['colour_picker', 'COLOUR', 9], text: ['text', 'TEXT', 10], any: ['text', 'TEXT', 10],
   note: [X.TYPES.note[0], X.TYPES.note[1], null], matrix: [X.TYPES.matrix[0], X.TYPES.matrix[1], null] };
 
-// [opcode, categoría, tipo, patrón, alias[]]
+// [opcode, category, kind, pattern, alias[]]
 // tipos: stack hat c ccap cap reporter bool
 const T = [
   // motion
@@ -144,7 +144,7 @@ const T = [
   ['control_wait', 'control', 'stack', 'wait(DURATION:pos)seconds'],
   ['control_repeat', 'control', 'c', 'repeat(TIMES:whole)'],
   ['control_forever', 'control', 'ccap', 'forever'],
-  ['control_if', 'control', 'c', 'if'],              // especiales (condición con espacio)
+  ['control_if', 'control', 'c', 'if'],              // special (condition with a space)
   ['control_if_else', 'control', 'c', 'if'],
   ['control_wait_until', 'control', 'stack', 'wait_until'],
   ['control_repeat_until', 'control', 'c', 'repeat_until'],
@@ -197,7 +197,7 @@ const T = [
   ['data_listcontainsitem', 'list', 'bool', 'list.[LIST:list]_contains(ITEM:text)'],
   ['data_showlist', 'list', 'stack', 'show_list[LIST:list]'],
   ['data_hidelist', 'list', 'stack', 'hide_list[LIST:list]'],
-  // pen (extensión)
+  // pen (extension)
   ['pen_clear', 'pen', 'stack', 'erase_all'],
   ['pen_stamp', 'pen', 'stack', 'stamp'],
   ['pen_penDown', 'pen', 'stack', 'pen_down'],
@@ -220,13 +220,13 @@ const BINOPS = {
 };
 const OP_TO_BIN = {};
 for (const [s, v] of Object.entries(BINOPS)) OP_TO_BIN[v[0]] = { sym: s, a: v[1], b: v[2], prec: v[3] };
-// tipos de slot de operadores
+// operator slot types
 const OPSLOT = {
   operator_add: 'num', operator_subtract: 'num', operator_multiply: 'num', operator_divide: 'num', operator_mod: 'num',
   operator_equals: 'text', operator_lt: 'text', operator_gt: 'text', operator_and: 'bool', operator_or: 'bool',
 };
 
-// ---- pre-proceso de la tabla ----
+// ---- table pre-processing ----
 function parsePattern(pat) {
   const parts = pat.split(/(\([A-Za-z0-9_]+:[@$A-Za-z0-9_]+\)|\[[A-Za-z0-9_]+:[@$A-Za-z0-9_]+\])/).filter(s => s !== '');
   return parts.map(p => {
@@ -264,7 +264,7 @@ for (const [op, cat, kind, pat, aliases] of T) {
   for (const s of sigs) (BY_SIG[s] = BY_SIG[s] || []).push(def);
 }
 
-// bloques de extensión con la misma firma y los mismos corchetes que otro bloque: hay que escribir "extensión;" delante
+// extension blocks with the same signature and the same brackets as another block: "extension;" must be written in front
 for (const defs of Object.values(BY_SIG)) {
   if (defs.length < 2) continue;
   const key = d => d.slots.map(s => s.br).join('');

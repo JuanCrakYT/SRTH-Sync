@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Scratch Conversor (.srth) - lanzador en Python.
+"""Scratch Conversor (.srth) - Python launcher.
 
-El núcleo (parser / compilador / decompilador / servidor) está en JavaScript en src/,
-porque la extensión de VS Code y el addon del navegador lo necesitan tal cual.
-Este archivo es un envoltorio fino: reenvía los argumentos a `node src/cli.js`.
+The core (parser / compiler / decompiler / server) is written in JavaScript under src/,
+because the VS Code extension and the browser addon need it as is.
+This file is a thin wrapper: it forwards its arguments to `node src/cli.js`.
 
-Uso:
-    python main.py unpack  juego.sb3  [carpeta]
-    python main.py pack    carpeta    [salida.sb3]
-    python main.py check   carpeta
-    python main.py new     carpeta
-    python main.py serve   carpeta [--port 8765] [--watch] [--pull]
+Usage:
+    python main.py unpack  game.sb3   [folder]
+    python main.py pack    folder      [out.sb3]
+    python main.py check   folder
+    python main.py new     folder
+    python main.py serve   folder [--port 8765] [--watch] [--pull]
 """
 import shutil
 import subprocess
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent
 def main() -> int:
     node = shutil.which("node")
     if node is None:
-        print("error: no se encontró Node.js (v18 o superior). Instálalo desde https://nodejs.org", file=sys.stderr)
+        print("error: Node.js (v18 or newer) not found. Install it from https://nodejs.org", file=sys.stderr)
         return 127
     cli = ROOT / "src" / "cli.js"
     return subprocess.call([node, str(cli), *sys.argv[1:]])

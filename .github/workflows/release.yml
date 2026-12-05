@@ -1,0 +1,29 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyinstaller build pygame nodejs-wheel-binaries
+      - run: python tools/release.py --installer
+      - name: Upload to the GitHub release
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Scratch SRTH $tag" --generate-notes
+          gh release upload "$tag" dist/ScratchSrth-Setup-* --clobber
+          if [ "${{ matrix.os }}" = "ubuntu-latest" ]; then gh release upload "$tag" dist/scratch-srth-*.zip dist/*.vsix dist/*.whl dist/*.tar.gz --clobber; fi

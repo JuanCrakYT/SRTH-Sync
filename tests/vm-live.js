@@ -4,8 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const VM_PATH = process.env.VM_PATH || '/tmp/claude-0/vmtest/node_modules/scratch-vm';
-if (!fs.existsSync(VM_PATH)) { console.log('SKIP: scratch-vm not installed (npm i scratch-vm in another folder and set VM_PATH)'); process.exit(0); }
+const VM_PATH = process.env.VM_PATH || require('path').join(__dirname, '..', 'vendor', 'scratch-vm', 'src', 'index.js');
+if (!fs.existsSync(VM_PATH) || (!process.env.VM_PATH && !fs.existsSync(require('path').join(__dirname, '..', 'vendor', 'scratch-vm', 'node_modules')))) { console.log('SKIP: scratch-vm dependencies not installed (cd vendor/scratch-vm && npm install --omit=dev --ignore-scripts, or set VM_PATH)'); process.exit(0); }
 const VirtualMachine = require(VM_PATH);
 const core = require('../src/core');
 const { buildApplyPayload } = require('../src/core/livepayload');

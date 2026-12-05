@@ -144,7 +144,7 @@ Also: variables/lists, costumes/sounds extraction, reading and editing code and 
 
 ## Releases
 
-`python tools/release.py [--publish]` builds `dist/scratch-srth-<version>.zip` with `install.py`, the `.vsix`, the Python wheel and the program folder. `python install.py` installs the program into a fixed folder and the extension into VS Code. `python tools/make-addon-pr.py <ScratchAddons checkout>` prepares the upstream addon pull request (text in `docs/ADDON_PR.md`).
+`python tools/release.py --installer [--publish]` builds `dist/scratch-srth-<version>.zip` (program, **Scratch VM**, `.vsix`, Python wheel) and the **installer** `dist/ScratchSrth-Setup-<version>-<os>` (a `.exe` when run on Windows; the GitHub workflow `.github/workflows/release.yml` builds it for Windows, macOS and Linux on every `v*` tag). The installer lets you choose the folder (default `%LOCALAPPDATA%\ScratchSrth` on Windows) and the version (bundled, or any published GitHub release, downloaded on demand), installs the program + Scratch VM, installs the extension into VS Code, can add the folder to PATH, and registers an uninstaller. Silent mode: `ScratchSrth-Setup --silent --dir PATH --version 1.2.0`. `python tools/make-addon-pr.py <ScratchAddons checkout>` prepares the upstream addon pull request (text in `docs/ADDON_PR.md`).
 
 ## Security
 

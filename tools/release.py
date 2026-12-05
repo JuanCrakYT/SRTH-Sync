@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build (and optionally publish) a Scratch SRTH release.
 
-    python tools/release.py                 build dist/scratch-srth-<version>.zip (install.py + program + .vsix + wheel)
+    python tools/release.py                 build dist/scratch-srth-<version>.zip (program + Scratch VM + .vsix + wheel)
+    python tools/release.py --installer     also build the installer program with PyInstaller (a .exe on Windows)
     python tools/release.py --publish       also create a GitHub release with `gh` (needs `gh auth login`)
     python tools/release.py --pypi          also upload the wheel/sdist to PyPI with twine (needs a token)
     python tools/release.py --skip-tests --no-vsix
@@ -51,6 +52,8 @@ def main():
     ap.add_argument("--version", help="override the version (default: package.json)")
     ap.add_argument("--skip-tests", action="store_true")
     ap.add_argument("--no-vsix", action="store_true")
+    ap.add_argument("--installer", action="store_true", help="build the installer executable (needs `pip installer/srth_installer.pyinstaller`; builds for the OS you run it on)")
+    ap.add_argument("--no-vm", action="store_true", help="do not bundle the Scratch VM")
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--pypi", action="store_true")
     a = ap.parse_args()
@@ -88,7 +91,7 @@ def main():
     for junk in ("build", "python/srth.egg-info"):
         shutil.rmtree(os.path.join(ROOT, junk), ignore_errors=True)
 
-    # 3) program folder (what install.py copies into the fixed folder)
+    # 3) program folder (what installer/srth_installer.py copies into the fixed folder)
     prog = os.path.join(stage, "program")
     os.makedirs(prog)
     for name in ("src", "docs", "package.json", "scratch.cmd", "LICENSE", "README.md", "main.py"):
@@ -100,7 +103,13 @@ def main():
     l10n = os.path.join(ROOT, "assets", "scratch-addons", "addons-l10n", "en", "srth-sync.json")
     os.makedirs(os.path.join(prog, "assets", "scratch-addons", "addons-l10n", "en"))
     shutil.copy2(l10n, os.path.join(prog, "assets", "scratch-addons", "addons-l10n", "en", "srth-sync.json"))
-    shutil.copy2(os.path.join(ROOT, "install.py"), stage)
+    # 3b) Scratch VM (vendor/scratch-vm + its production dependencies)
+    if not a.no_vm:
+        vm = os.path.join(prog, "vm")
+        shutil.copytree(os.path.join(ROOT, "vendor", "scratch-vm"), vm)
+        npm = "npm.cmd" if os.name == "nt" else "npm"
+        if not sh([npm, "install", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=vm, check=False):
+            print("warning: npm install failed, the VM is bundled without node_modules")
     if vsix:
         shutil.copy2(vsix, stage)
     for w in glob.glob(os.path.join(DIST, "*.whl")) + glob.glob(os.path.join(DIST, "*.tar.gz")):
@@ -112,11 +121,25 @@ def main():
             for f in files:
                 p = os.path.join(base, f)
                 z.write(p, os.path.relpath(p, stage))
+    # the same content, as the payload of the installer
+    payload = os.path.join(DIST, "payload.zip")
+    shutil.copy2(zpath, payload)
     shutil.rmtree(stage)
     print("Built", zpath)
+    installer = None
+    if a.installer:
+        osname = {"nt": "windows", "posix": "mac" if sys.platform == "darwin" else "linux"}[os.name]
+        name = f"ScratchSrth-Setup-{version}-{osname}"
+        sep = ";" if os.name == "nt" else ":"
+        sh([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed", "--name", name,
+            "--add-data", f"{payload}{sep}.", "--distpath", DIST, "--workpath", os.path.join(DIST, "pyi"), "--specpath", os.path.join(DIST, "pyi"),
+            os.path.join(ROOT, "installer", "srth_installer.py")])
+        shutil.rmtree(os.path.join(DIST, "pyi"), ignore_errors=True)
+        installer = glob.glob(os.path.join(DIST, name + "*"))[0]
+        print("Built installer", installer)
 
     if a.publish:
-        assets = [zpath] + ([vsix] if vsix else []) + glob.glob(os.path.join(DIST, "*.whl")) + glob.glob(os.path.join(DIST, "*.tar.gz"))
+        assets = [zpath] + ([installer] if installer else []) + ([vsix] if vsix else []) + glob.glob(os.path.join(DIST, "*.whl")) + glob.glob(os.path.join(DIST, "*.tar.gz"))
         sh(["gh", "release", "create", f"v{version}", *assets, "--title", f"Scratch SRTH {version}", "--generate-notes"])
     if a.pypi:
         sh([sys.executable, "-m", "twine", "upload", *glob.glob(os.path.join(DIST, "*.whl")), *glob.glob(os.path.join(DIST, "*.tar.gz"))])

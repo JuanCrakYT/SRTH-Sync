@@ -1,0 +1,37 @@
+Scratch Conversor - changes (round 6)
+
+NEW
+- Python library `srth` (python/, pyproject.toml): `pip install srth` -> import pygame, srth.open(folder), srth.render(screen, center, scale).
+  Bundles the JS core + Node runtime (nodejs-wheel-binaries). Variables/lists, costumes/sounds extraction, get/set/append/replace code,
+  data.json editing, check(), reload(), export_sb3(), screenshot(), on_ask(), press_key(), broadcast()... See python/README.md.
+  `srth play <folder>` runs a project in a window. Own Scratch VM in Python (extension blocks are ignored).
+- `scratch run` (no args = stay attached until stopped, which stops the project; `scratch run <file> <line>` runs that script) + CodeLens
+  + command "Scratch: Run Script at Cursor". Code Runner: "code-runner.executorMap": { "srth": "scratch run" }.
+- Collaboration between PCs: "Scratch: Connect to PC" / setting srth.collaboration.enabled. The receiving VS Code asks to Allow/Deny
+  showing the other PC's name and address. "Connections" view (VS Code) lists Scratch tabs and active PCs; the addon menu has "Active PCs".
+  .srth/data.json files are shared on save; green flag / stop can be sent to another PC. (src/server/peers.js, vscode-extension/collab.js)
+- Debugger is now a view in the Activity Bar (left sidebar) instead of a window.
+- tools/release.py (builds dist/scratch-srth-<version>.zip: program + Scratch VM + .vsix + wheel + program; --publish uses gh; --pypi uses twine),
+  installer/srth_installer.py (see ROUND 8), tools/make-addon-pr.py + docs/ADDON_PR.md (upstream PR for Scratch Addons).
+- Addon ready for upstream: enabledByDefault false, versionAdded 1.46.0, beta tag, credits, English l10n only, Prettier formatting.
+- Everything is in English. License fields now Apache-2.0.
+
+DELETE these old files from your copy: docs/LANGUAGE.md, docs/LOGICA.md, assets/scratch-addons/addons-l10n/es/srth-sync.json
+
+LIMITS (not verified): real VS Code / Chrome / Edge; the upstream Scratch Addons team may reject or ask for changes (you must open the PR);
+the Python VM is not a bit-exact Scratch VM; collaboration shares text files only (not costumes/sounds) and needs the PCs to reach each other's port 8766.
+
+ROUND 7
+- Block colours in VS Code (Scratch palette from scratch-blocks): vscode-extension/colors.js, setting srth.blockColors (full|bar|text|off).
+  The compiler now reports lineOps (line -> opcode) so each line gets its real category. tests/colors.js.
+- Python VM aligned with the supplied scratch-vm source: Cast.compare (booleans / hex numbers), stage fencing (keepInFence),
+  counters, all_at_once, sound-effect/loud no-ops. tests/vm-live.js and tests/integration.js pass against the supplied scratch-vm
+  (VM_PATH=/path/to/scratch-vm/src/index.js).
+
+ROUND 8
+- The Scratch VM you supplied is now vendored in vendor/scratch-vm (source only, BSD-3-Clause) and bundled (with its production
+  node_modules) into every release; tests use it by default.
+- install.py is REMOVED (delete it). New installer: installer/srth_installer.py. `python tools/release.py --installer` builds it with PyInstaller
+  (.exe on Windows). GUI: folder (default %LOCALAPPDATA%\ScratchSrth), version (bundled or any GitHub release), VS Code extension, VM, PATH, pip.
+  --silent for scripts, --uninstall, Apps & features entry on Windows. .github/workflows/release.yml builds Windows/macOS/Linux installers on v* tags.
+- docs/ADDON_PR.md rewritten so it only states what is in the project.

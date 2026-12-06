@@ -203,19 +203,17 @@
         "srth.blockColors": {
           "type": "string",
           "enum": [
-            "full",
-            "bar",
-            "text",
+            "token",
+            "line",
             "off"
           ],
-          "default": "full",
+          "default": "token",
           "enumDescriptions": [
-            "Scratch colour tint + bar on every block line",
-            "Coloured bar only",
-            "Coloured text",
+            "Colour every word, bracket and operator with the colour of the block it belongs to (like Scratch)",
+            "Tint the whole line of each block",
             "No colours"
           ],
-          "description": "Colour block lines like the Scratch editor."
+          "description": "How .srth code is coloured. Strings, numbers and comments keep your theme's colours."
         }
       }
     },

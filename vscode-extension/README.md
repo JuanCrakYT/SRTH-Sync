@@ -5,7 +5,7 @@ Write Scratch 3 projects as plain-text `.srth` files in Visual Studio Code and k
 ## Features
 
 - **Language support** for `.srth`: syntax highlighting, completion for every Scratch block, diagnostics, CodeLens.
-- **Scratch block colours**: every block line is tinted with its Scratch category colour (motion blue, looks purple, sound pink, events yellow, control orange, sensing light blue, operators green, variables orange, lists red-orange, My Blocks pink, pen/extensions teal). Setting `srth.blockColors`: `full` | `bar` | `text` | `off`.
+- **Scratch block colours, character by character**: every word, bracket and operator is coloured with the Scratch colour of the block it belongs to (motion blue, looks purple, sound pink, events yellow, control orange, sensing light blue, operators green, variables orange, lists red-orange, My Blocks pink, pen/extensions teal). Nested blocks inside `( )` get their own colour, `var.x` / `list.x` / `arg.x` are coloured as references, and strings, numbers and comments keep your theme colours. Setting `srth.blockColors`: `token` (default) | `line` (tint the whole line) | `off`.
 - **Sync with the browser** through the *SRTH Sync* Scratch Addons addon: **Push** (VS Code → Scratch, no reload) and **Pull** (Scratch → VS Code, with a diff review).
 - **Import / export** `.sb3` files.
 - **Run**: `SRTH: Run Script at Cursor` and the `Run script` CodeLens above every event block; green flag / stop all.

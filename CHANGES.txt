@@ -43,3 +43,8 @@ ROUND 9
   The `scratch` command name is unchanged (descriptive). The installer also uninstalls the old id juancrakyt.scratch-srth.
 - docs/ADDON_PR.md (six questions, accurate Origin sentence) and new docs/ADDON_ISSUE.md (Issue text: description, how it works, alternatives).
 - Fixed a leftover Spanish setting description in the extension package.json.
+
+ROUND 10
+- Block colours are now per character/word instead of per line (vscode-extension/colors.js): every word, bracket and operator gets the colour of its block,
+  nested blocks inside ( ) get their own colour, var./list./arg. references are coloured, strings/numbers/comments keep the theme colours.
+  srth.blockColors = token (default) | line (old behaviour) | off. tests/colors.js updated.

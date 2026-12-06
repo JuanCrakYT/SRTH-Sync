@@ -1,8 +1,5 @@
 # Issue text for ScratchAddons/ScratchAddons (new addon request)
 
-I have not seen the form itself, only the notes you pasted: it asks for a title, a description, "How this addon works" and "Possible alternatives".
-Paste each part into the field with the same name. Check the exact field names in the form.
-
 **Title:** `Proposal: Add SRTH Sync integration with VS Code`
 
 **Description**
@@ -25,11 +22,7 @@ I looked through the existing addons and none talks to a local program or syncs 
 files by hand), and `middle-click-popup` (block search by name). None of them could absorb this: the feature depends on a separate extension,
 so I think it needs to be its own addon. I considered shipping it only as a userscript outside Scratch Addons, but then users would have no
 settings page, translations or update path.
-([you] Edit the last sentence if it does not match what you considered.)
 
 **Question for the maintainers**
 Does this kind of integration (an addon that needs a separate local program) fit Scratch Addons? If yes, I will open a pull request, and I would
 like to know about the security expectations for the local connection and whether you want tests or changes first.
-
-**Files to attach (you said you can add files):** a screenshot of the editor menu with the addon connected, a short screen recording or GIF of
-pushing code from VS Code, and a small sample project folder (zip with `stage.srth` and one sprite) so reviewers can try it.

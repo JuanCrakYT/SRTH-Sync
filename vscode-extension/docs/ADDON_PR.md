@@ -1,7 +1,7 @@
 # Pull request text for ScratchAddons/ScratchAddons
 
 Open the Issue first (`docs/ADDON_ISSUE.md`) and wait for the maintainers' answer. Use this text for the pull request only after that.
-Everything below is taken from the files of this project (`assets/scratch-addons/addons/srth-sync/`). Lines marked **[you]** are things only you
+Everything below is taken from the files of this project (`assets/scratch-addons/addons/srth-sync/`).
 can confirm: fill them in or delete them.
 
 ---
@@ -13,7 +13,7 @@ can confirm: fill them in or delete them.
 Adds the addon `srth-sync`. It connects the project editor (`projects` pages) to a WebSocket server that runs on the user's own
 computer (`127.0.0.1`, port setting, default `8765`), started by a separate VS Code extension, "SRTH Sync"
 (https://github.com/JuanCrakYT/Scratch-Conversor). The extension lets a project be written as `.srth` text files (Scratch 3 block
-names as text) and kept in sync with the editor. Related issue: **[you]** link to the Issue.
+names as text) and kept in sync with the editor. [Related issue]()
 
 What the addon does (see `userscript.js`):
 - Connects automatically (setting "Connect automatically") or from the editor menu bar button; shows the connection state.
@@ -33,8 +33,8 @@ connections against a list of allowed origins (Scratch pages), but it does not a
 (and therefore sends no `Origin`) can also connect from the same computer.
 
 **Testing**
-- Browser tested: Edge. **[you]** Confirm.
-- **[you]** Which features you tested (everything except Scratch extensions for physical hardware such as micro:bit or LEGO Education WeDo 2.0?).
+- Browser tested: Edge.
+- Which features you tested (everything except Scratch extensions for physical hardware such as micro:bit or LEGO Education WeDo 2.0?).
 
 **Things I would like feedback on**
 1. Is an addon that depends on an external program (the VS Code extension) acceptable in this repository?

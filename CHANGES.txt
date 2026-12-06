@@ -48,3 +48,7 @@ ROUND 10
 - Block colours are now per character/word instead of per line (vscode-extension/colors.js): every word, bracket and operator gets the colour of its block,
   nested blocks inside ( ) get their own colour, var./list./arg. references are coloured, strings/numbers/comments keep the theme colours.
   srth.blockColors = token (default) | line (old behaviour) | off. tests/colors.js updated.
+
+ROUND 11
+- Debugger view: no text selection / dragging (it behaves like a drawn UI), removed the grey side borders (VS Code adds `padding: 0 20px` to webview bodies; now 0),
+  and the panel is a rounded card (14px radius) inside the sidebar background.

@@ -84,8 +84,11 @@ function gotoSprite(sprite) {
 
 const CSS = `
 :root{--bg:#fff;--fg:#575e75;--border:rgba(0,0,0,.15);--teal:#29beb8;--teal-d:#3aa8a4;--purple:#855cd6}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#e9eef2;color:var(--fg);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
-.card{display:flex;flex-direction:column;height:100%;background:var(--bg);color:var(--fg)}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;cursor:default}
+::selection{background:transparent}
+html,body{margin:0!important;padding:0!important;height:100%;background:var(--vscode-sideBar-background,transparent);color:var(--fg);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden}
+.card{display:flex;flex-direction:column;height:calc(100% - 12px);margin:6px;background:var(--bg);color:var(--fg);border-radius:14px;overflow:hidden;border:1px solid rgba(0,0,0,.25)}
+.sa-debugger-tabs li,button,a,.sort{cursor:pointer}
 .hdr{background:var(--teal);border-bottom:1px solid var(--teal-d);display:flex;justify-content:space-between;align-items:center}
 .sa-debugger-tabs{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 15px;font-size:.75rem;list-style:none}
 .sa-debugger-tabs li{margin:0;display:flex;align-items:center;padding:.5em 1em;background:rgba(0,0,0,.1);border:1px solid rgba(0,0,0,.15);border-radius:1rem;color:#fff;cursor:pointer;font-weight:bold}
@@ -136,6 +139,8 @@ function html(webview, media) {
 <script src="${u('chart.min.js')}"></script>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
+// the UI behaves like a drawn interface: nothing can be selected or dragged
+for (const ev of ['selectstart', 'dragstart']) document.addEventListener(ev, e => e.preventDefault());
 const ICON = n => ${JSON.stringify(u('icons/'))} + n + '.svg';
 const COLORS = ${JSON.stringify(COLORS)};
 const S = { tab: 'logs', logs: [], threads: [], timers: {}, order: [], fps: [], clones: [], ping: [], maxFps: 60, paused: false, active: false, sort: null, desc: true, ratio: false, profiling: true };

@@ -52,3 +52,9 @@ ROUND 10
 ROUND 11
 - Debugger view: no text selection / dragging (it behaves like a drawn UI), removed the grey side borders (VS Code adds `padding: 0 20px` to webview bodies; now 0),
   and the panel is a rounded card (14px radius) inside the sidebar background.
+
+ROUND 12
+- Python VM pen fixed against scratch-vm's pen extension: lines are blended source-over with the pen transparency (before, overlapping caps replaced pixels and looked
+  thick/blurry), thin lines are supersampled, colour params clamp 0..100 (color wraps), "set pen color to" accepts #rgb/#rrggbb/#rrggbbaa and numbers (alpha -> transparency),
+  legacy hue/shade blocks added. Tested in tests/python-lib.py.
+- Still not implemented in the Python VM: sprite graphic effects other than ghost (colour, brightness, whirl...), the extension blocks (translate, text2speech, hardware, face sensing...).

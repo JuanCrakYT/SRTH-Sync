@@ -187,18 +187,35 @@ class Renderer(Hooks):
 
     # ---------------------------------------------------------------- Hooks
     def draw_line(self, t, x0, y0, x1, y1):
+        """Round-capped line blended source-over onto the pen layer (like scratch-render's penLine)."""
         self._ensure_pen()
         p = t.pen
         col = _hsv_rgb(p["h"], p["s"], p["v"])
-        alpha = int(255 * (1 - max(0, min(100, p["a"])) / 100))
-        w = max(1, int(round(p["size"] * self.scale)))
-        a, b = self._pen_xy(x0, y0), self._pen_xy(x1, y1)
-        if a == b:
-            pygame.draw.circle(self.pen, col + (alpha,), a, max(1, w // 2))
-        else:
-            pygame.draw.line(self.pen, col + (alpha,), a, b, w)
-            if w > 2:
-                pygame.draw.circle(self.pen, col + (alpha,), a, w // 2); pygame.draw.circle(self.pen, col + (alpha,), b, w // 2)
+        alpha = int(round(255 * (1 - max(0, min(100, p["a"])) / 100)))
+        if alpha <= 0:
+            return
+        d = max(1.0, p["size"] * self.scale)
+        ax, ay = self._pen_xy(x0, y0)
+        bx, by = self._pen_xy(x1, y1)
+        pad = int(d / 2) + 2
+        left, top = int(min(ax, bx)) - pad, int(min(ay, by)) - pad
+        w, h = int(abs(bx - ax)) + 2 * pad + 1, int(abs(by - ay)) + 2 * pad + 1
+        if w > 4000 or h > 4000:
+            return
+        ss = 2 if d <= 60 and w * h < 250000 else 1            # supersample thin lines for smooth edges
+        tmp = pygame.Surface((w * ss, h * ss), pygame.SRCALPHA)
+        pa, pb = ((ax - left) * ss, (ay - top) * ss), ((bx - left) * ss, (by - top) * ss)
+        rad = max(1.0, d * ss / 2)
+        c4 = col + (255,)
+        if pa != pb:
+            pygame.draw.line(tmp, c4, pa, pb, max(1, int(round(d * ss))))
+        pygame.draw.circle(tmp, c4, pa, rad)
+        pygame.draw.circle(tmp, c4, pb, rad)
+        if ss > 1:
+            tmp = pygame.transform.smoothscale(tmp, (w, h))
+        if alpha < 255:
+            tmp.set_alpha(alpha)
+        self.pen.blit(tmp, (left, top))
 
     def clear_pen(self):
         if self.pen is not None:

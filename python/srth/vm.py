@@ -1218,40 +1218,102 @@ def _(vm, t, b, th): t.pen["size"] = max(1.0, min(1200.0, N(vm, t, b, th, "SIZE"
 def _(vm, t, b, th): t.pen["size"] = max(1.0, min(1200.0, t.pen["size"] + N(vm, t, b, th, "SIZE")))
 
 
-def _hex_to_hsv(c):
-    s = to_str(c).lstrip("#")
-    if len(s) == 6:
-        try:
-            r, g, bl = int(s[0:2], 16) / 255, int(s[2:4], 16) / 255, int(s[4:6], 16) / 255
-        except ValueError:
-            return None
-        import colorsys
-        h, sat, v = colorsys.rgb_to_hsv(r, g, bl)
-        return h * 100, sat * 100, v * 100
-    return None
+def _rgba_of(c):
+    """Cast.toRgbColorObject: "#rgb", "#rrggbb", "#rrggbbaa" or a number (0xRRGGBB / 0xAARRGGBB). -> (r, g, b, a|None)"""
+    if isinstance(c, (int, float)) and not isinstance(c, bool):
+        n = int(c) & 0xFFFFFFFF
+        return (n >> 16) & 255, (n >> 8) & 255, n & 255, ((n >> 24) & 255) if n > 0xFFFFFF else None
+    s = to_str(c).strip()
+    if s.startswith("#"):
+        s = s[1:]
+        if len(s) == 3:
+            s = "".join(ch * 2 for ch in s)
+        if len(s) in (6, 8):
+            try:
+                n = int(s, 16)
+            except ValueError:
+                return 0, 0, 0, None
+            return ((n >> 16) & 255, (n >> 8) & 255, n & 255, None) if len(s) == 6 else ((n >> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255)
+        return 0, 0, 0, None
+    try:
+        return _rgba_of(int(float(s)))
+    except ValueError:
+        return 0, 0, 0, None
+
+
+def _clamp100(x):
+    return max(0.0, min(100.0, x))
 
 
 @statement("pen_setPenColorToColor")
 def _(vm, t, b, th):
-    hsv = _hex_to_hsv(vm.eval_input(t, b, "COLOR", th))
-    if hsv:
-        t.pen["h"], t.pen["s"], t.pen["v"] = hsv
-        t.pen["a"] = 0.0
+    import colorsys
+    r, g, bl, a = _rgba_of(vm.eval_input(t, b, "COLOR", th))
+    h, s, val = colorsys.rgb_to_hsv(r / 255, g / 255, bl / 255)
+    p = t.pen
+    p["h"], p["s"], p["v"] = h * 100, s * 100, val * 100
+    p["a"] = 100 * (1 - a / 255.0) if a is not None else 0.0
+    p["shade"] = p["v"] / 2
 
 
 _PARAM = {"color": "h", "saturation": "s", "brightness": "v", "transparency": "a"}
 
 
+def _pen_param(t, key, value, change):
+    p = t.pen
+    if key == "h":
+        p["h"] = (value + (p["h"] if change else 0)) % 100.0       # wrapClamp(0, 100)
+    else:
+        p[key] = _clamp100(value + (p[key] if change else 0))
+
+
 @statement("pen_setPenColorParamTo")
 def _(vm, t, b, th):
-    k = _PARAM.get(str(vm.eval_input(t, b, "COLOR_PARAM", th)))
-    if k: t.pen[k] = N(vm, t, b, th, "VALUE")
+    k = _PARAM.get(to_str(vm.eval_input(t, b, "COLOR_PARAM", th)).lower())
+    if k: _pen_param(t, k, N(vm, t, b, th, "VALUE"), False)
 
 
 @statement("pen_changePenColorParamBy")
 def _(vm, t, b, th):
-    k = _PARAM.get(str(vm.eval_input(t, b, "COLOR_PARAM", th)))
-    if k: t.pen[k] += N(vm, t, b, th, "VALUE")
+    k = _PARAM.get(to_str(vm.eval_input(t, b, "COLOR_PARAM", th)).lower())
+    if k: _pen_param(t, k, N(vm, t, b, th, "VALUE"), True)
+
+
+# ---- legacy Scratch 2 hue / shade blocks (same maths as scratch-vm's _legacyUpdatePenColor)
+def _legacy_color(t):
+    import colorsys
+    p = t.pen
+    r, g, bl = colorsys.hsv_to_rgb((p["h"] % 100) / 100.0, 1.0, 1.0)
+    shade = p.get("shade", 50.0)
+    shade = 200 - shade if shade > 100 else shade
+    if shade < 50:
+        k = (10 + shade) / 60.0
+        r, g, bl = r * k, g * k, bl * k
+    else:
+        k = (shade - 50) / 60.0
+        r, g, bl = r + (1 - r) * k, g + (1 - g) * k, bl + (1 - bl) * k
+    h, s, val = colorsys.rgb_to_hsv(r, g, bl)
+    p["h"], p["s"], p["v"] = h * 100, s * 100, val * 100
+
+
+@statement("pen_setPenHueToNumber")
+def _(vm, t, b, th):
+    _pen_param(t, "h", N(vm, t, b, th, "HUE") / 2, False); _pen_param(t, "a", 0, False); _legacy_color(t)
+
+
+@statement("pen_changePenHueBy")
+def _(vm, t, b, th):
+    _pen_param(t, "h", N(vm, t, b, th, "HUE") / 2, True); _legacy_color(t)
+
+
+@statement("pen_setPenShadeToNumber")
+def _(vm, t, b, th):
+    t.pen["shade"] = N(vm, t, b, th, "SHADE") % 200.0; _legacy_color(t)
+
+
+@statement("pen_changePenShadeBy")
+def _(vm, t, b, th):
+    t.pen["shade"] = (t.pen.get("shade", 50.0) + N(vm, t, b, th, "SHADE")) % 200.0; _legacy_color(t)
 
 
 # ---- legacy / rarely used blocks present in scratch-vm

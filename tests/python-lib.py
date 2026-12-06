@@ -61,5 +61,16 @@ assert "99" in srth.get_code("Sprite1")
 assert srth.extract_costumes("Sprite1", os.path.join(tmp, "c")) and srth.sounds("Sprite1")
 srth.set_data("Sprite1", size=50); assert srth.data("Sprite1")["size"] == 50 and srth.sprite("Sprite1").size == 50
 srth.screenshot(os.path.join(tmp, "s.png")); srth.export_sb3(os.path.join(tmp, "o.sb3"))
+# pen: transparency is blended (alpha 50%), colour params clamp like scratch-vm
+sp = srth.sprite("Sprite1"); sp.pen.update({"down": True, "size": 10.0, "h": 0.0, "s": 100.0, "v": 100.0, "a": 50.0})
+srth.project().renderer.center, srth.project().renderer.scale = (240, 180), 1.0
+srth.project().renderer.clear_pen(); srth.project().renderer.draw_line(sp, -50, 0, 50, 0)
+px = srth.project().renderer.pen.get_at((240, 180))
+assert abs(px.a - 128) <= 2 and px.r > 250 and px.g < 5, px
+from srth import vm as _vm
+_vm._pen_param(sp, "v", 250, False); assert sp.pen["v"] == 100
+_vm._pen_param(sp, "a", -20, True); assert sp.pen["a"] == 30
+_vm._pen_param(sp, "h", 130, False); assert abs(sp.pen["h"] - 30) < 1e-9
+assert _vm._rgba_of("#ff000080") == (255, 0, 0, 128) and _vm._rgba_of(16711680)[:3] == (255, 0, 0)
 shutil.rmtree(tmp)
 print("✔ srth Python library")

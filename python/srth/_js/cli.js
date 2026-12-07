@@ -31,6 +31,8 @@ const USAGE = `SRTH Sync (.srth)
 Developer commands (inside the project checkout, from its root or any subfolder):
   release [--version X] [--installer] [--publish] [--pypi] [--no-vm] [--skip-tests]
                                    Build dist/ (zip + .vsix with the Python wheel + wheel); same as tools/release.py
+  root                             Print the project's source folder
+  cd [--install|--uninstall]       Jump to it (needs a small shell function: run "scratch cd --install" once)
   sync                             Copy src/ into the VS Code extension and the Python package
   test                             Run the project's test suites
   addon-pr <ScratchAddons checkout>
@@ -74,6 +76,8 @@ async function main(argv) {
   const [cmd, ...rest] = argv;
   const flags = {}, pos = [];
   for (let i = 0; i < rest.length; i++) { if (rest[i].startsWith('--')) { const k = rest[i].slice(2); flags[k] = k === 'port' && /^\d+$/.test(rest[i + 1] || '') ? rest[++i] : true; } else pos.push(rest[i]); }
+  const nav = require('./dev').navigation(cmd, rest);
+  if (nav !== null) process.exit(nav);
   const devCode = require('./dev').dev(cmd, rest);
   if (devCode !== null) process.exit(devCode);
   switch (cmd) {

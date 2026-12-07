@@ -26,6 +26,11 @@ when_green_flag_clicked
     pen_down
     move(10)steps
     set[len]to(list.length_of_[L])
+    set[e1]to(("5" + 3) * 2)
+    set[e2]to((7 % (0 - 3)) + (1 / 0))
+    set[e3]to((("10" < 9) or (" " == 0)) and (not (var.total > 3)))
+    set[e4]to([sqrt]of(16) + [floor]of(2.7) + [abs]of(-3) + list.item(2)_of_[L])
+    set[e5]to(list.item(9)_of_[L])
 
 when_i_start_as_a_clone
     change[clones]by(1)
@@ -36,7 +41,7 @@ folder = os.path.join(tmp, "p")
 subprocess.check_call(["node", os.path.join(HERE, "..", "src", "cli.js"), "new", folder], stdout=subprocess.DEVNULL)
 import json
 d = json.load(open(os.path.join(folder, "data.json")))
-d.setdefault("variables", {}).update({"total": 0, "acc": 0, "result": "", "len": 0, "clones": 0}); d["lists"] = {"L": []}
+d.setdefault("variables", {}).update({"total": 0, "acc": 0, "result": "", "len": 0, "clones": 0, "e1": 0, "e2": 0, "e3": 0, "e4": 0, "e5": 0}); d["lists"] = {"L": []}
 json.dump(d, open(os.path.join(folder, "data.json"), "w"))
 open(os.path.join(folder, "Sprite1", "code.srth"), "w").write(CODE)
 
@@ -49,6 +54,9 @@ p.run_until_idle()
 v = srth.variables()
 assert v["total"] == 20 and v["acc"] == 49 and v["result"] == "ok" and v["len"] == 2 and v["clones"] == 1, v
 assert srth.get_list("L") == ["a", "b"]
+assert v["e1"] == 16 and v["e2"] == float("inf") and v["e3"] is False and v["e4"] == 9, v
+assert v["e5"] == "", v
+assert srth.fps("vm") >= 0 and srth.fps() >= 0
 s = srth.sprite("Sprite1"); assert (s.x, s.y) == (20, 20)
 srth.set_variable("total", 5); assert srth.get_variable("total") == 5
 srth.append_code("Sprite1", "when_green_flag_clicked\n    set[total]to(99)")

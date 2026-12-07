@@ -149,7 +149,11 @@ def install(dest, version=None, vscode=True, vm=True, pip=False, add_to_path=Fal
             log("  No .vsix in this package.")
         if pip:
             wheels = sorted(glob.glob(os.path.join(tmp, "*.whl")))
-            r = subprocess.run([sys.executable if not getattr(sys, "frozen", False) else "python", "-m", "pip", "install", "--upgrade", *(wheels[-1:] or ["srth"])])
+            py = sys.executable if not getattr(sys, "frozen", False) else "python"
+            # --no-deps: never replace the user's pygame / pygame-ce; only add the Node runtime when it is missing
+            r = subprocess.run([py, "-m", "pip", "install", "--upgrade", "--force-reinstall", "--no-deps", *(wheels[-1:] or ["srth"])])
+            if r.returncode == 0 and subprocess.run([py, "-c", "import nodejs_wheel"], capture_output=True).returncode != 0:
+                r = subprocess.run([py, "-m", "pip", "install", "nodejs-wheel-binaries>=18"])
             log("  Python library: " + ("installed" if r.returncode == 0 else "pip failed"))
         if platform.system() == "Windows":
             _windows_integration(dest, ver, add_to_path, log)

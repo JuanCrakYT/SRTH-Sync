@@ -5,6 +5,7 @@ variables, lists, broadcasts, pen, sensing, and the core sound/looks/motion bloc
 text-to-speech, ...) are accepted and ignored.
 """
 import inspect
+import types
 import math
 import random
 import time
@@ -154,6 +155,9 @@ class Thread:
 
 class VM:
     def __init__(self, project_json, hooks=None):
+        self._cc = {}
+        self._stk = {}
+        self._keep = []
         self.hooks = hooks or Hooks()
         self.targets = []
         self.stage = None
@@ -296,10 +300,13 @@ class VM:
 
     # ---- evaluation ----
     def eval_input(self, t, b, name, th):
-        inp = (b.get("inputs") or {}).get(name)
-        if inp is None:
-            return ""
-        return self._eval_slot(t, inp, th)
+        ent = self._cc.get(id(b))
+        if ent is None:
+            ent = self._cc[id(b)] = (b, {})        # keeps ``b`` alive so its id is never reused
+        f = ent[1].get(name)
+        if f is None:
+            f = ent[1][name] = _cslot(self, t.blocks, (b.get("inputs") or {}).get(name))
+        return f(t, th)
 
     def _eval_slot(self, t, inp, th):
         v = inp[1] if len(inp) > 1 else None
@@ -338,17 +345,30 @@ class VM:
         return 0 if op.startswith(("music_", "translate_", "faceSensing_", "videoSensing_", "ev3_", "boost_", "wedo2_", "gdxfor_", "microbit_", "makeymakey_")) else ""
 
     # ---- stack execution ----
+    def _chain(self, t, bid):
+        """Statements of the stack starting at ``bid`` as a list of (block, callable, is_fast), built once."""
+        key = (id(t.blocks), bid)
+        ch = self._stk.get(key)
+        if ch is None:
+            ch = []
+            cur = bid
+            while cur:
+                b = t.blocks.get(cur)
+                if b is None or not isinstance(b, dict):
+                    break
+                fast = _cstmt(self, t.blocks, b)
+                ch.append((b, fast or _STATEMENTS.get(b.get("opcode")), fast is not None))
+                cur = b.get("next")
+            self._stk[key] = ch
+            self._keep.append(t.blocks)                 # keep the dict alive so its id is not reused
+        return ch
+
     def _run_stack(self, th, t, bid):
-        while bid:
-            b = t.blocks.get(bid)
-            if b is None or not isinstance(b, dict):
-                return
-            fn = _STATEMENTS.get(b.get("opcode"))
+        for b, fn, fast in (self._stk.get((id(t.blocks), bid)) or self._chain(t, bid)):
             if fn is not None:
-                r = fn(self, t, b, th)
-                if inspect.isgenerator(r):
+                r = fn(t, th) if fast else fn(self, t, b, th)
+                if type(r) is _GEN:
                     yield from r
-            bid = b.get("next")
 
     def run_substack(self, th, t, b, name="SUBSTACK"):
         inp = (b.get("inputs") or {}).get(name)
@@ -433,6 +453,7 @@ class Hooks:
 
 
 # ======================================================================================= reporters
+_GEN = types.GeneratorType
 _REPORTERS = {}
 _STATEMENTS = {}
 
@@ -1109,8 +1130,12 @@ def _(vm, t, b, th): pass
 
 # ---- variables & lists
 def _var(vm, t, b):
-    f = (b.get("fields") or {}).get("VARIABLE") or ["", None]
-    return t.find_var(f[1] if len(f) > 1 else None, f[0])
+    f = b["fields"].get("VARIABLE") if b.get("fields") else None
+    if not f:
+        f = ["", None]
+    vid = f[1] if len(f) > 1 else None
+    r = t.vars.get(vid)
+    return r if r is not None else t.find_var(vid, f[0])
 
 
 @statement("data_setvariableto")
@@ -1335,3 +1360,215 @@ def _(vm, t, b, th):
 def _(vm, t, b, th): pass
 @reporter("sensing_loud")
 def _(vm, t, b, th): return False
+
+
+# ======================================================================================= input compiler
+# Every input slot is turned once into a closure ``f(target, thread)``; nested reporters become nested closures, so
+# evaluating ``a * (b + c)`` costs three small calls instead of a dozen dictionary lookups and generic dispatches.
+def _cslot(vm, blocks, inp):
+    if inp is None:
+        return lambda t, th: ""
+    v = inp[1] if len(inp) > 1 else None
+    if isinstance(v, str):
+        blk = blocks.get(v)
+        if blk is None:
+            return lambda t, th: ""
+        return _cblock(vm, blocks, blk)
+    if isinstance(v, list):
+        kind = v[0]
+        if kind in (4, 5, 6, 7, 8, 9, 10, 11):
+            c = v[1]
+            return lambda t, th: c
+        if kind == 12:
+            vid, nm = (v[2] if len(v) > 2 else None), v[1]
+
+            def var(t, th):
+                r = t.vars.get(vid)
+                if r is None:
+                    r = t.find_var(vid, nm)
+                return r[1] if r else 0
+            return var
+        return lambda t, th, inp=inp: vm._eval_slot(t, inp, th)
+    return lambda t, th: ""
+
+
+def _cnum(vm, blocks, b, name):
+    """Closure returning ``to_num`` of input ``name`` of block ``b``."""
+    inp = (b.get("inputs") or {}).get(name)
+    if inp is not None and len(inp) > 1 and isinstance(inp[1], list) and inp[1][0] in (4, 5, 6, 7, 8, 9, 10, 11):
+        c = to_num(inp[1][1])
+        return lambda t, th: c
+    if inp is not None and len(inp) > 1 and isinstance(inp[1], str):
+        blk = blocks.get(inp[1])
+        if blk is not None and blk.get("opcode") in _NUMERIC_OPS:
+            return _cblock(vm, blocks, blk)       # already returns a float
+    f = _cslot(vm, blocks, inp)
+    return lambda t, th: to_num(f(t, th))
+
+
+_MATH = {
+    "abs": abs, "floor": lambda x: float(math.floor(x)), "ceiling": lambda x: float(math.ceil(x)),
+    "sin": lambda x: round(math.sin(math.radians(x)), 10), "cos": lambda x: round(math.cos(math.radians(x)), 10),
+}
+
+
+def _cblock(vm, blocks, b):
+    op = b.get("opcode", "")
+    try:
+        f = _cblock_fast(vm, blocks, b, op)
+    except Exception:
+        f = None
+    if f is not None:
+        return f
+    fn = _REPORTERS.get(op)
+    if fn is not None:
+        return lambda t, th: fn(vm, t, b, th)
+    return lambda t, th: vm.eval_block(t, b, th)
+
+
+_NUMERIC_OPS = {"operator_add", "operator_subtract", "operator_multiply", "operator_divide", "operator_mod"}
+
+
+def _cblock_fast(vm, blocks, b, op):
+    if op in _NUMERIC_OPS:
+        fa, fb = _cnum(vm, blocks, b, "NUM1"), _cnum(vm, blocks, b, "NUM2")
+        if op == "operator_add":
+            return lambda t, th: fa(t, th) + fb(t, th)
+        if op == "operator_subtract":
+            return lambda t, th: fa(t, th) - fb(t, th)
+        if op == "operator_multiply":
+            return lambda t, th: fa(t, th) * fb(t, th)
+        if op == "operator_divide":
+            def div(t, th):
+                a, c = fa(t, th), fb(t, th)
+                if c == 0:
+                    return math.nan if a == 0 else (math.inf if a > 0 else -math.inf)
+                return a / c
+            return div
+
+        def mod(t, th):
+            a, c = fa(t, th), fb(t, th)
+            if c == 0:
+                return math.nan
+            r = math.fmod(a, c)
+            if r / c < 0:
+                r += c
+            return r
+        return mod
+    if op in ("operator_lt", "operator_gt", "operator_equals"):
+        fa, fb = _cslot(vm, blocks, (b.get("inputs") or {}).get("OPERAND1")), _cslot(vm, blocks, (b.get("inputs") or {}).get("OPERAND2"))
+        if op == "operator_lt":
+            def lt(t, th):
+                a, c = fa(t, th), fb(t, th)
+                if type(a) is float and type(c) is float and a == a and c == c:
+                    return a < c
+                return compare(a, c) < 0
+            return lt
+        if op == "operator_gt":
+            def gt(t, th):
+                a, c = fa(t, th), fb(t, th)
+                if type(a) is float and type(c) is float and a == a and c == c:
+                    return a > c
+                return compare(a, c) > 0
+            return gt
+
+        def eq(t, th):
+            a, c = fa(t, th), fb(t, th)
+            if type(a) is float and type(c) is float and a == a and c == c:
+                return a == c
+            return compare(a, c) == 0
+        return eq
+    if op in ("operator_and", "operator_or"):
+        fa = _cslot(vm, blocks, (b.get("inputs") or {}).get("OPERAND1"))
+        fb = _cslot(vm, blocks, (b.get("inputs") or {}).get("OPERAND2"))
+        if op == "operator_and":
+            return lambda t, th: to_bool(fa(t, th)) and to_bool(fb(t, th))
+        return lambda t, th: to_bool(fa(t, th)) or to_bool(fb(t, th))
+    if op == "operator_not":
+        fa = _cslot(vm, blocks, (b.get("inputs") or {}).get("OPERAND"))
+        return lambda t, th: not to_bool(fa(t, th))
+    if op == "operator_mathop":
+        name = str((b.get("fields") or {}).get("OPERATOR", ["abs"])[0]).lower()
+        fx = _cnum(vm, blocks, b, "NUM")
+        g = _MATH.get(name)
+        if g is not None:
+            return lambda t, th: g(fx(t, th))
+        gen = _REPORTERS["operator_mathop"]
+        return lambda t, th: gen(vm, t, b, th)
+    if op == "data_variable":
+        f = (b.get("fields") or {}).get("VARIABLE") or ["", None]
+        vid, nm = (f[1] if len(f) > 1 else None), f[0]
+
+        def var(t, th):
+            r = t.vars.get(vid)
+            if r is None:
+                r = t.find_var(vid, nm)
+            return r[1] if r else 0
+        return var
+    if op == "data_lengthoflist":
+        f = (b.get("fields") or {}).get("LIST") or ["", None]
+        lid, nm = (f[1] if len(f) > 1 else None), f[0]
+
+        def ln(t, th):
+            l = t.lists.get(lid) or t.find_list(lid, nm)
+            return float(len(l[1])) if l else 0.0
+        return ln
+    if op == "data_itemoflist":
+        f = (b.get("fields") or {}).get("LIST") or ["", None]
+        lid, nm = (f[1] if len(f) > 1 else None), f[0]
+        fi = _cslot(vm, blocks, (b.get("inputs") or {}).get("INDEX"))
+
+        def item(t, th):
+            l = t.lists.get(lid) or t.find_list(lid, nm)
+            if not l:
+                return ""
+            raw = fi(t, th)
+            items = l[1]
+            if type(raw) is float and raw == raw and -1e15 < raw < 1e15:
+                i = int(raw)
+            else:
+                i = _index_of(vm, raw, items)
+            return items[i - 1] if 1 <= i <= len(items) else ""
+        return item
+    return None
+
+
+def _index_of(vm, raw, items):
+    s = to_str(raw).lower()
+    n = len(items)
+    if s == "last":
+        return n
+    if s in ("random", "any"):
+        return vm._rand.randint(1, n) if n else 0
+    return int(to_num(raw))
+
+
+def _cstmt(vm, blocks, b):
+    """Fast closures ``_fs(t, th)`` for the most frequent statements (others use the generic implementation)."""
+    op = b.get("opcode")
+    if op == "data_setvariableto" or op == "data_changevariableby":
+        f = (b.get("fields") or {}).get("VARIABLE") or ["", None]
+        vid, nm = (f[1] if len(f) > 1 else None), f[0]
+        inp = (b.get("inputs") or {}).get("VALUE")
+        if op == "data_setvariableto":
+            fv = _cslot(vm, blocks, inp)
+
+            def _fs(t, th):
+                r = t.vars.get(vid)
+                if r is None:
+                    r = t.find_var(vid, nm)
+                    if r is None:
+                        return
+                r[1] = fv(t, th)
+            return _fs
+        fn = _cnum(vm, blocks, b, "VALUE")
+
+        def _fs(t, th):
+            r = t.vars.get(vid)
+            if r is None:
+                r = t.find_var(vid, nm)
+                if r is None:
+                    return
+            r[1] = to_num(r[1]) + fn(t, th)
+        return _fs
+    return None

@@ -58,6 +58,12 @@ for _n in ("green_flag", "stop", "broadcast", "press_key", "step", "run_until_id
            "check", "export_sb3", "targets", "sprites", "sprite", "variables", "get_variable", "set_variable", "lists",
            "get_list", "set_list", "costumes", "sounds", "extract_costumes", "extract_sounds", "costume_bytes",
            "sound_bytes", "get_code", "set_code", "append_code", "replace_code", "code_path", "data", "set_data",
-           "set_initial_variable"):
+           "set_initial_variable", "get_fps"):
     globals()[_n] = _forward(_n)
 del _n
+
+
+def fps(kind="render"):
+    """Measured frames per second over the last second. ``"render"`` = calls to ``srth.render`` (what the player sees),
+    ``"vm"`` = project ticks (30 at best)."""
+    return project().get_fps(kind)

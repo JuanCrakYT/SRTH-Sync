@@ -79,18 +79,23 @@ def main():
     stage = os.path.join(DIST, "stage")
     os.makedirs(stage)
 
-    # 1) VS Code extension
+    # 1) Python wheel + sdist (built first: the extension bundles the wheel so updating it updates the library too)
+    py_ok = sh([sys.executable, "-m", "build", "--outdir", DIST], check=False) or sh([sys.executable, "-m", "pip", "wheel", ".", "--no-deps", "-w", DIST], check=False)
+    for junk in ("build", "python/srth.egg-info"):
+        shutil.rmtree(os.path.join(ROOT, junk), ignore_errors=True)
+
+    ext_lib = os.path.join(ROOT, "vscode-extension", "python-lib")
+    shutil.rmtree(ext_lib, ignore_errors=True)
+    os.makedirs(ext_lib)
+    for w in glob.glob(os.path.join(DIST, "*.whl")):
+        shutil.copy2(w, ext_lib)
+    # 2) VS Code extension (with python-lib/*.whl inside)
     vsix = None
     if not a.no_vsix:
         vsix = os.path.join(DIST, f"srth-sync-{version}.vsix")
         if not sh([NPX, "--yes", "@vscode/vsce", "package", "--no-dependencies", "-o", vsix], cwd=os.path.join(ROOT, "vscode-extension"), check=False):
             print("warning: the .vsix was not built (is npm / network available?)")
             vsix = None
-    # 2) Python wheel + sdist
-    py_ok = sh([sys.executable, "-m", "build", "--outdir", DIST], check=False) or sh([sys.executable, "-m", "pip", "wheel", ".", "--no-deps", "-w", DIST], check=False)
-    for junk in ("build", "python/srth.egg-info"):
-        shutil.rmtree(os.path.join(ROOT, junk), ignore_errors=True)
-
     # 3) program folder (what installer/srth_installer.py copies into the fixed folder)
     prog = os.path.join(stage, "program")
     os.makedirs(prog)

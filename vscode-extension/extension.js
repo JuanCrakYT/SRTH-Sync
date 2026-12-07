@@ -13,6 +13,7 @@ let server = null, root = null, status, diag, out, dbgStatus;
 const dbg = require('./debugger-panel');
 const collab = require('./collab');
 const colors = require('./colors');
+const pylib = require('./pylib');
 let ctxRef = null, upd = { commits: [], etag: null, at: 0, error: null }, updTimer = null;
 let assetsDirty = false, lastPush = 0, browserDirty = false, pushTimer = null, hello = null;
 
@@ -373,6 +374,20 @@ function completion() {
   };
 }
 
+async function syncPythonLib(ctx, force) {
+  if (!force && !cfg().get('python.autoUpdate', true)) return;
+  const ver = ctx.extension && ctx.extension.packageJSON ? ctx.extension.packageJSON.version : null;
+  if (!force && ver && ctx.globalState.get('srth.pylibVersion') === ver) return;
+  const r = await pylib.update(ctx.extensionPath, { python: cfg().get('python.path', ''), log });
+  log('Python library: ' + r.status + (r.message ? ' - ' + r.message : ''));
+  if (r.status === 'ok') {
+    if (ver) await ctx.globalState.update('srth.pylibVersion', ver);
+    if (force) vscode.window.showInformationMessage('SRTH: Python library updated (pygame / pygame-ce untouched).');
+  } else if (force || r.status === 'failed') {
+    vscode.window.showWarningMessage('SRTH: could not update the Python library: ' + r.message);
+  }
+}
+
 function activate(ctx) {
   ctxRef = ctx;
   out = vscode.window.createOutputChannel('SRTH Sync');
@@ -389,6 +404,8 @@ function activate(ctx) {
     );
     colorize(vscode.window.activeTextEditor);
   }
+  syncPythonLib(ctx, false).catch(e => log('Python library: ' + e.message));
+  ctx.subscriptions.push(vscode.commands.registerCommand('srth.updatePython', () => syncPythonLib(ctx, true)));
   collab.init({ getServer: () => server, getRoot: () => root, core, log }); collab.register(ctx); dbg.register(ctx);
   dbg.init(ctx, () => server, dbgStatus); dbg.refreshStatus(); dbgStatus.show(); ctx.subscriptions.push(dbgStatus);
   root = findRoot();

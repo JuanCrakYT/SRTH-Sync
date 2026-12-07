@@ -46,6 +46,10 @@
     ],
     "commands": [
       {
+        "command": "srth.updatePython",
+        "title": "SRTH: Update the Python library"
+      },
+      {
         "command": "srth.startServer",
         "title": "SRTH: Start Server"
       },
@@ -184,6 +188,16 @@
             "https://turbowarp.org"
           ],
           "description": "Web origins allowed to connect to the server."
+        },
+        "srth.python.autoUpdate": {
+          "type": "boolean",
+          "default": true,
+          "description": "When the extension is updated, also update the `srth` Python library (pip install --no-deps, so pygame / pygame-ce is never touched)."
+        },
+        "srth.python.path": {
+          "type": "string",
+          "default": "",
+          "description": "Python executable used to update the library (empty = python3 / py -3 / python from PATH)."
         },
         "srth.collaboration.enabled": {
           "type": "boolean",

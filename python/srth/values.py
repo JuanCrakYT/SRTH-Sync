@@ -6,6 +6,11 @@ _NUM = re.compile(r"^\s*[-+]?(\d+\.?\d*([eE][-+]?\d+)?|\.\d+([eE][-+]?\d+)?|Infi
 
 
 def to_num(v):
+    t = type(v)
+    if t is float:
+        return v if v == v else 0.0
+    if t is int:
+        return float(v)
     if isinstance(v, bool):
         return 1.0 if v else 0.0
     if isinstance(v, (int, float)):

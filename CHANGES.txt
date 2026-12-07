@@ -58,3 +58,21 @@ ROUND 12
   thick/blurry), thin lines are supersampled, colour params clamp 0..100 (color wraps), "set pen color to" accepts #rgb/#rrggbb/#rrggbbaa and numbers (alpha -> transparency),
   legacy hue/shade blocks added. Tested in tests/python-lib.py.
 - Still not implemented in the Python VM: sprite graphic effects other than ghost (colour, brightness, whirl...), the extension blocks (translate, text2speech, hardware, face sensing...).
+
+ROUND 13
+- Pen: removed the black outline around translucent/thin pen dots (the supersampled temp layer now starts with the pen colour at alpha 0); opaque lines are drawn straight
+  on the pen layer; supersampling only for lines thinner than 6 px.
+- Speed: `to_num` fast path for int/float, cached sprite size for the pen fence (it re-rendered the costume on every pen move).
+- New `srth.fps(kind="render")` (also `Project.get_fps`): measured frames per second over the last second; `srth.fps("vm")` gives the project tick rate (30 at best).
+
+ROUND 14
+- Python VM speed: every input slot is compiled once into a closure (arithmetic, comparisons, and/or/not, math ops, variables, list item/length), the stack
+  statements are cached per stack and set/change variable are compiled too. Your Supernova project went from ~1.2 to ~3 render FPS (VM ticks 6 -> 11 per second).
+- It still cannot reach 30 FPS there: the project runs ~100 000 blocks per tick; Scratch compiles scripts to JavaScript, CPython has to interpret them.
+
+ROUND 15
+- Updating the VS Code extension now also updates the Python library: the .vsix bundles the matching wheel (vscode-extension/python-lib/, built by tools/release.py)
+  and on the first start after an update it runs `pip install --force-reinstall --no-deps` on it, so pygame / pygame-ce is never touched or replaced.
+  Settings: srth.python.autoUpdate (default true), srth.python.path; command "SRTH: Update the Python library" to do it manually.
+- pyproject: pygame is no longer a hard dependency (it would pull `pygame` over `pygame-ce`). Use `pip install "srth[pygame]"` or `"srth[pygame-ce]"`, or install your own.
+- installer: the optional "pip install srth" step also uses --no-deps (and adds nodejs-wheel-binaries only if missing).

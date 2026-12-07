@@ -45,3 +45,11 @@ Required: `srth.open(folder)` and `srth.render(surface, center, scale)`.
 
 `srth.open()` returns a `Project` object with the same methods if you need several projects.
 Extension blocks (music, text to speech, hardware…) are ignored by this VM. Use `SRTH_NODE=/path/to/node` to force a Node.
+
+## FPS
+
+`srth.fps()` returns the measured render frames per second (last second); `srth.fps("vm")` returns the project tick rate (30 at best).
+
+## pygame / pygame-ce
+
+`srth` does not depend on a specific pygame package: install `pygame` or `pygame-ce` yourself (or `pip install "srth[pygame-ce]"`). Updating `srth` never replaces it; the VS Code extension updates the library with `pip install --no-deps`.

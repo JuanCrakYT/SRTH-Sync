@@ -1,4 +1,5 @@
 """A SRTH Sync project folder: compile (via the bundled JS core), run in the Python VM, inspect and edit."""
+import collections
 import json
 import os
 import shutil
@@ -70,6 +71,8 @@ class Project:
         self._started = False
         self._last = None
         self._acc = 0.0
+        self._frames = collections.deque()
+        self._ticks = collections.deque()
         self._prev_keys = set()
         self._prev_mouse = False
         self.fps = 30
@@ -136,6 +139,15 @@ class Project:
             self.vm.step(); n += 1
         return n
 
+    def get_fps(self, kind="render"):
+        """Measured frames per second over the last second: ``"render"`` (calls to render) or ``"vm"`` (project ticks,
+        30 at best)."""
+        q = self._ticks if kind == "vm" else self._frames
+        if len(q) < 2:
+            return 0.0
+        span = q[-1] - q[0]
+        return (len(q) - 1) / span if span > 0 else 0.0
+
     def render(self, surface, center=None, scale=1.0):
         """Step the VM (30 Hz) and draw the stage on ``surface``. ``center`` is where Scratch's (0, 0) goes in pygame
         coordinates (default: the middle of the surface)."""
@@ -150,9 +162,15 @@ class Project:
         self._acc += (now - self._last) if self._last else 1.0 / self.fps
         self._last = now
         self._poll_input(center, scale, pygame)
+        self._frames.append(now)
+        while self._frames and now - self._frames[0] > 1.0:
+            self._frames.popleft()
         n = 0
         while self._acc >= 1.0 / self.fps and n < 3:
             self.vm.step(); self._acc -= 1.0 / self.fps; n += 1
+            self._ticks.append(now)
+        while self._ticks and now - self._ticks[0] > 1.0:
+            self._ticks.popleft()
         if self._acc > 0.25:
             self._acc = 0.0
         r.draw(surface)

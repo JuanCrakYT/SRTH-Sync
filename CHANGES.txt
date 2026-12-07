@@ -81,3 +81,10 @@ ROUND 16
 - New developer commands that work from the project's root or any subfolder of it (src/dev.js): `scratch release [--version X --installer --publish --pypi --no-vm --skip-tests]`,
   `scratch sync`, `scratch test`, `scratch addon-pr <ScratchAddons checkout>`. They find the checkout by walking up from the current folder (or from the CLI's own location).
   tools/release.py now also changes into the project root itself, so `python tools/release.py` works from anywhere too.
+
+ROUND 17
+- tools/release.py: the Python build runs with `-I` after removing a leftover build/ folder (it made `python -m build` fail and silently fall back to a wheel without sdist);
+  the release now aborts unless exactly one srth-<version> wheel exists, and that exact wheel is the one bundled in the .vsix. LICENSE is copied into vscode-extension/
+  and `vscode-extension/.vscodeignore` was added (vsce warnings); vsce no longer asks interactively.
+- Versions: root package.json and vscode-extension/package.json are now 1.1.1 (release.py takes the version from the root package.json; pyproject was 1.1.1 by hand
+  but the release reset it to 1.1.0). Bump with `scratch release --version X`.

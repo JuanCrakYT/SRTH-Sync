@@ -81,20 +81,31 @@ def main():
     os.makedirs(stage)
 
     # 1) Python wheel + sdist (built first: the extension bundles the wheel so updating it updates the library too)
-    py_ok = sh([sys.executable, "-m", "build", "--outdir", DIST], check=False) or sh([sys.executable, "-m", "pip", "wheel", ".", "--no-deps", "-w", DIST], check=False)
-    for junk in ("build", "python/srth.egg-info"):
-        shutil.rmtree(os.path.join(ROOT, junk), ignore_errors=True)
+    def clean_build():
+        for junk in ("build", "python/srth.egg-info"):
+            shutil.rmtree(os.path.join(ROOT, junk), ignore_errors=True)
+    clean_build()                         # a leftover build/ folder shadows the `build` module ("'build' is a package...")
+    # -I: ignore the current folder, so nothing in the project can shadow the `build` package
+    py_ok = sh([sys.executable, "-I", "-m", "build", "--outdir", DIST], check=False)
+    if not py_ok:
+        print("warning: `python -m build` failed (pip install build); falling back to `pip wheel` (no sdist)")
+        clean_build()
+        py_ok = sh([sys.executable, "-m", "pip", "wheel", ".", "--no-deps", "-w", DIST], check=False)
+    clean_build()
+    wheels = glob.glob(os.path.join(DIST, f"srth-{version}-*.whl"))
+    if not py_ok or len(wheels) != 1:
+        sys.exit(f"ERROR: expected exactly one srth-{version} wheel in dist/, found {len(wheels)}. Not publishing an incomplete release.")
 
     ext_lib = os.path.join(ROOT, "vscode-extension", "python-lib")
     shutil.rmtree(ext_lib, ignore_errors=True)
     os.makedirs(ext_lib)
-    for w in glob.glob(os.path.join(DIST, "*.whl")):
-        shutil.copy2(w, ext_lib)
+    shutil.copy2(wheels[0], ext_lib)       # the extension bundles exactly the wheel of this version
+    shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(ROOT, "vscode-extension", "LICENSE"))
     # 2) VS Code extension (with python-lib/*.whl inside)
     vsix = None
     if not a.no_vsix:
         vsix = os.path.join(DIST, f"srth-sync-{version}.vsix")
-        if not sh([NPX, "--yes", "@vscode/vsce", "package", "--no-dependencies", "-o", vsix], cwd=os.path.join(ROOT, "vscode-extension"), check=False):
+        if not sh([NPX, "--yes", "@vscode/vsce", "package", "--no-dependencies", "--allow-missing-repository", "-o", vsix], cwd=os.path.join(ROOT, "vscode-extension"), check=False):
             print("warning: the .vsix was not built (is npm / network available?)")
             vsix = None
     # 3) program folder (what installer/srth_installer.py copies into the fixed folder)

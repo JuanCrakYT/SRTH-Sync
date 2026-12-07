@@ -2,7 +2,7 @@
   "name": "srth-sync",
   "displayName": "SRTH Sync",
   "description": "Write Scratch projects as .srth text code and sync them with the browser (srth-sync addon).",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "icon": "assets/logo.png",
   "publisher": "juancrakyt",
   "repository": {

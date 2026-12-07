@@ -105,3 +105,7 @@ ENV/
 .DS_Store
 Thumbs.db
 *.log
+
+# Wheels delivered/copied by hand
+dist-wheel/
+vscode-extension/LICENSE

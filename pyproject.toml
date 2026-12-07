@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "srth"
-version = "1.1.1"
+version = "1.1.0"
 description = "Run SRTH Sync projects (.srth text code) in pygame, and read/edit them from Python"
 readme = "python/README.md"
 requires-python = ">=3.8"

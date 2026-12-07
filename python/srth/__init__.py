@@ -23,7 +23,7 @@ _PYGAME_FIRST = "pygame" in sys.modules   # srth needs `import pygame` first; ch
 from .project import Project, SrthError, run_cli, js_cli  # noqa: E402
 from .vm import STAGE_W, STAGE_H  # noqa: E402
 
-__version__ = "1.1.1"
+__version__ = "1.1.0"
 _current = None
 
 

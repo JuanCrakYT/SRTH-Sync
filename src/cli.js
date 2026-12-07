@@ -27,7 +27,14 @@ const USAGE = `SRTH Sync (.srth)
   serve  <folder> [--port N] [--watch] [--pull]
                                    Localhost server for the browser addon
                                      --pull   on connect, pull the project from the browser into the folder
-                                     --watch  on file save, send the change to the browser`;
+                                     --watch  on file save, send the change to the browser
+Developer commands (inside the project checkout, from its root or any subfolder):
+  release [--version X] [--installer] [--publish] [--pypi] [--no-vm] [--skip-tests]
+                                   Build dist/ (zip + .vsix with the Python wheel + wheel); same as tools/release.py
+  sync                             Copy src/ into the VS Code extension and the Python package
+  test                             Run the project's test suites
+  addon-pr <ScratchAddons checkout>
+                                   Apply the addon to a Scratch Addons checkout (ready for a PR)`;
 
 /**
  * POST /control to the local server. With `hold`, the request stays open: the returned object has `done` (a promise
@@ -67,6 +74,8 @@ async function main(argv) {
   const [cmd, ...rest] = argv;
   const flags = {}, pos = [];
   for (let i = 0; i < rest.length; i++) { if (rest[i].startsWith('--')) { const k = rest[i].slice(2); flags[k] = k === 'port' && /^\d+$/.test(rest[i + 1] || '') ? rest[++i] : true; } else pos.push(rest[i]); }
+  const devCode = require('./dev').dev(cmd, rest);
+  if (devCode !== null) process.exit(devCode);
   switch (cmd) {
     case 'unpack': {
       if (!pos[0]) die('missing .sb3 file');

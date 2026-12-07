@@ -76,3 +76,8 @@ ROUND 15
   Settings: srth.python.autoUpdate (default true), srth.python.path; command "SRTH: Update the Python library" to do it manually.
 - pyproject: pygame is no longer a hard dependency (it would pull `pygame` over `pygame-ce`). Use `pip install "srth[pygame]"` or `"srth[pygame-ce]"`, or install your own.
 - installer: the optional "pip install srth" step also uses --no-deps (and adds nodejs-wheel-binaries only if missing).
+
+ROUND 16
+- New developer commands that work from the project's root or any subfolder of it (src/dev.js): `scratch release [--version X --installer --publish --pypi --no-vm --skip-tests]`,
+  `scratch sync`, `scratch test`, `scratch addon-pr <ScratchAddons checkout>`. They find the checkout by walking up from the current folder (or from the CLI's own location).
+  tools/release.py now also changes into the project root itself, so `python tools/release.py` works from anywhere too.

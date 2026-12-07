@@ -48,6 +48,7 @@ def set_version(version):
 
 
 def main():
+    os.chdir(ROOT)
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", help="override the version (default: package.json)")
     ap.add_argument("--skip-tests", action="store_true")

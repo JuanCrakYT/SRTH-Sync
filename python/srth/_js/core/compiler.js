@@ -468,7 +468,7 @@ class Compiler {
   }
   stmt(st, k, parent) {
     const b = this.stmt0(st, k, parent);
-    if (b && st.line != null && b.opcode) this.lineOps[st.line] = b.opcode;
+    if (b && st.line != null && b.opcode) this.markLines(st, b.opcode);
     return b;
   }
   stmt0(st, k, parent) {
@@ -551,7 +551,7 @@ class Compiler {
         } else if (k.kind === 'hat') {
           loose = null;
           const hb = this.block(k.node, null);
-          hb.topLevel = true; hb._st = st; this.lineOps[st.line] = hb.opcode; this.attach(hb, st.comment);
+          hb.topLevel = true; hb._st = st; this.markLines(st, hb.opcode); this.attach(hb, st.comment);
           const f = this.stmtChain(st.body, hb.id);
           if (f) hb.next = f.id;
           tops.push(hb);
@@ -588,7 +588,7 @@ class Compiler {
       proto.inputs[fn.argIds[i]] = { name: fn.argIds[i], block: r.id, shadow: r.id };
     });
     def.inputs.custom_block = { name: 'custom_block', block: proto.id, shadow: proto.id };
-    def._st = st; this.lineOps[st.line] = 'procedures_definition';
+    def._st = st; this.markLines(st, 'procedures_definition');
     const names = [];
     if (fn.labels.length && /^[A-Za-z_][A-Za-z0-9_]*$/.test(fn.labels[0])) names.push(fn.labels[0]);
     this.curDef = { params: fn.params, names };
@@ -625,6 +625,7 @@ class Compiler {
     for (const b of Object.values(this.blocks)) { delete b._cap; delete b._st; }
     return this.result();
   }
+  markLines(st, op) { for (let l = st.line; l <= (st.endLine || st.line); l++) this.lineOps[l] = op; }
   result() { return { blocks: this.blocks, comments: this.comments, errors: this.errors, warnings: this.warnings, declared: this.declared, funcs: [...this.funcs.values()], scripts: this.scripts || [], lineOps: this.lineOps }; }
 }
 

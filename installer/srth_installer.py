@@ -139,6 +139,8 @@ def install(dest, version=None, vscode=True, vm=True, pip=False, add_to_path=Fal
         if vscode and vsix:
             code = find_code()
             if code:
+                for legacy in ("juancrakyt.scratch-srth", "scratch-conversor.scratch-srth"):   # removes broken leftovers of the old name
+                    _run([code, "--uninstall-extension", legacy])
                 r = _run([code, "--install-extension", vsix[-1], "--force"])
                 log("  VS Code: " + (r.stdout.strip() or r.stderr.strip()))
             else:
@@ -195,7 +197,8 @@ def uninstall(dest, log=print):
     code = find_code()
     if code:
         _run([code, "--uninstall-extension", EXT_ID])
-        _run([code, "--uninstall-extension", "juancrakyt.scratch-srth"])   # name used before the rename
+        for legacy in ("juancrakyt.scratch-srth", "scratch-conversor.scratch-srth"):   # ids used before the rename
+            _run([code, "--uninstall-extension", legacy])
     if platform.system() == "Windows":
         try:
             import winreg

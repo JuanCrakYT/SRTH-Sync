@@ -304,4 +304,17 @@ ok('debugger-blocks', `when_green_flag_clicked\n    log("hello")\n    warn("x")\
   const f = comp(`when_green_flag_clicked\n    fly(3)times\n`, { unofficial: true });
   assert.deepStrictEqual(f.errors, [], 'unofficial must accept unknown blocks'); n++;
 }
+// statements that continue on following lines while ( or [ is open
+{
+  const multi = 'when_green_flag_clicked\n    set[x]to(\n        list.item(1)_of_[kitchen]\n    )\n    set[x]to(("a b" +\n        3) * (2))\n';
+  const single = 'when_green_flag_clicked\n    set[x]to(list.item(1)_of_[kitchen])\n    set[x]to(("a b" + 3) * (2))\n';
+  const a = comp(multi), b = comp(single);
+  assert.deepStrictEqual(a.errors, [], JSON.stringify(a.errors));
+  assert.deepStrictEqual(canonical(a.blocks, a.comments), canonical(b.blocks, b.comments), 'multi-line == single-line');
+  assert.strictEqual(a.lineOps[3], a.lineOps[2], 'continuation lines keep the statement colour');
+  bad('unclosed bracket reports its own line', 'when_green_flag_clicked\n    set[x]to(1\n', /./);
+  assert.strictEqual(comp('when_green_flag_clicked\n    set[x]to(1\n').errors[0].line, 2);
+  n++;
+}
+
 console.log(`${n} language tests OK`);

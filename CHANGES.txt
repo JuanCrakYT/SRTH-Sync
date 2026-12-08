@@ -92,3 +92,14 @@ ROUND 17
 ROUND 18
 - `scratch root` prints the project's source folder; `scratch cd` jumps there. A program cannot change its parent terminal's folder, so `scratch cd --install` (once) adds a tiny
   `scratch` function to the PowerShell profiles (Windows) or ~/.bashrc / ~/.zshrc, and `scratch cd --uninstall` removes it. In cmd.exe, scratch.cmd handles `cd` itself.
+
+ROUND 19
+- The installer removes the leftover extension ids of the old name (juancrakyt.scratch-srth, scratch-conversor.scratch-srth) before installing the .vsix, and when uninstalling.
+
+ROUND 20
+- Multi-line statements: while a "(" or "[" is still open, the statement continues on the next lines, e.g.
+    set[duration]to(
+        list.item(8)_of_[tokens]
+    )
+  Blank lines and comments inside are allowed. If the brackets never close, the error points at the line where the statement starts. The continuation lines keep the
+  statement's colour in the editor. Compiles to exactly the same blocks as the single-line form (tests/language.js).

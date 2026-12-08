@@ -192,16 +192,49 @@ function fixExt(code) {
   }
   return out;
 }
+// Bracket depth of a piece of code (strings skipped): > 0 means the statement continues on the next line.
+function depthOf(code) {
+  let d = 0, q = null;
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i];
+    if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
+    if (c === '"' || c === "'") q = c;
+    else if (c === '(' || c === '[') d++;
+    else if (c === ')' || c === ']') d--;
+  }
+  return d;
+}
 function readLines(src) {
   const lines = [];
-  src.replace(/\r\n?/g, '\n').split('\n').forEach((raw, i) => {
+  const raws = src.replace(/\r\n?/g, '\n').split('\n');
+  const one = raw => {
     const noTab = raw.replace(/^[ \t]*/, m => m.replace(/\t/g, '    '));
     const sc = splitComment(noTab);
-    const indent = /^ */.exec(noTab)[0].length;
-    const text = fixExt(sc.code.trim());
-    const comment = sc.comment !== null ? unescapeComment(sc.comment) : null;
-    lines.push({ indent, text, comment, line: i + 1, blank: text === '' && comment === null, commentOnly: text === '' && comment !== null });
-  });
+    return { indent: /^ */.exec(noTab)[0].length, code: sc.code.trim(), comment: sc.comment !== null ? unescapeComment(sc.comment) : null };
+  };
+  for (let i = 0; i < raws.length; i++) {
+    const a = one(raws[i]);
+    let code = a.code, comment = a.comment, end = i;
+    // A statement may continue on the following lines while ( or [ is still open:
+    //   set[x]to(
+    //       list.item(8)_of_[tokens]
+    //   )
+    if (code !== '' && depthOf(code) > 0) {
+      let d = depthOf(code), j = i, joined = code, cm = comment;
+      while (d > 0 && j + 1 < raws.length) {
+        j++;
+        const b = one(raws[j]);
+        if (b.code === '' && b.comment === null) continue;       // blank lines inside the statement
+        if (b.comment !== null && cm === null) cm = b.comment;
+        joined += (b.code === '' ? '' : ' ' + b.code);
+        d += depthOf(b.code);
+      }
+      if (d <= 0) { code = joined; comment = cm; end = j; }      // unbalanced until EOF: leave it so the error points at this line
+    }
+    const text = fixExt(code.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/\[\s+/g, '[').replace(/\s+\]/g, ']'));
+    lines.push({ indent: a.indent, text: end > i ? text : fixExt(code), comment, line: i + 1, endLine: end + 1, blank: text === '' && comment === null, commentOnly: text === '' && comment !== null });
+    i = end;
+  }
   return lines;
 }
 
@@ -301,7 +334,7 @@ function parse(src) {
       const h = parseHeader(L.text, L.line);
       if (h.kind === 'decor') { pendingDecor.push(h); continue; }
       if (h.kind === 'else') throw new SrthError('"else" sin "if"', L.line);
-      const st = { line: L.line, h, body: [], elseBody: null, decor: pendingDecor, comment: L.comment && L.comment.trim() !== '' ? L.comment : null }; pendingDecor = [];
+      const st = { line: L.line, endLine: L.endLine, h, body: [], elseBody: null, decor: pendingDecor, comment: L.comment && L.comment.trim() !== '' ? L.comment : null }; pendingDecor = [];
       if (h.kind !== 'pass') {
         // body (lines with deeper indentation)
         const nxt = nextNonBlank();

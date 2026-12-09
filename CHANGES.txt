@@ -103,3 +103,14 @@ ROUND 20
     )
   Blank lines and comments inside are allowed. If the brackets never close, the error points at the line where the statement starts. The continuation lines keep the
   statement's colour in the editor. Compiles to exactly the same blocks as the single-line form (tests/language.js).
+
+ROUND 21
+- Release: on Windows `scratch release` now also builds the installer .exe (SrthSync-Setup-<version>-windows.exe, PyInstaller; installed automatically if missing). `--no-installer` skips it.
+  The .exe could not be built or run here (Linux): its logic is covered by tests/installer.py, the GUI/registry/PATH parts are untested on Windows.
+- Installer: installs the program only when neither the source code (a folder with tools/release.py, from the exe's folder, the current folder or its parents) nor a working
+  installation (default folder or the `scratch` in PATH, checked by running its CLI) exists; "Install the program anyway" / --force overrides. The VS Code extension is still installed.
+- Installer: asks (checkbox, checked by default) whether to add the folder to the user PATH, only when it is not already in PATH; silent mode adds it on Windows unless --no-path.
+  Uninstalling also removes the folder from PATH.
+- VS Code: operating-system notifications (src: vscode-extension/notify.js): Windows toast via PowerShell, macOS osascript, Linux notify-send. Sent for connection requests,
+  PCs connecting, shared files, Scratch connect/disconnect, pulls, unsent syntax errors and Python-library updates. Setting srth.notifications.os = unfocused (default, only when
+  VS Code is not the active window) | always | off; command "SRTH: Test system notification". tests/notify.js (Linux notifier is tested; the Windows/macOS ones are not).

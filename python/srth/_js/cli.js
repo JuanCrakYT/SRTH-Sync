@@ -29,7 +29,7 @@ const USAGE = `SRTH Sync (.srth)
                                      --pull   on connect, pull the project from the browser into the folder
                                      --watch  on file save, send the change to the browser
 Developer commands (inside the project checkout, from its root or any subfolder):
-  release [--version X] [--installer] [--publish] [--pypi] [--no-vm] [--skip-tests]
+  release [--version X] [--installer] [--publish] [--pypi] [--no-vm] [--skip-tests] [--no-installer]
                                    Build dist/ (zip + .vsix with the Python wheel + wheel); same as tools/release.py
   root                             Print the project's source folder
   cd [--install|--uninstall]       Jump to it (needs a small shell function: run "scratch cd --install" once)

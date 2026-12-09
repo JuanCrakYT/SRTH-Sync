@@ -46,6 +46,10 @@
     ],
     "commands": [
       {
+        "command": "srth.testNotification",
+        "title": "SRTH: Test system notification"
+      },
+      {
         "command": "srth.updatePython",
         "title": "SRTH: Update the Python library"
       },
@@ -188,6 +192,21 @@
             "https://turbowarp.org"
           ],
           "description": "Web origins allowed to connect to the server."
+        },
+        "srth.notifications.os": {
+          "type": "string",
+          "enum": [
+            "unfocused",
+            "always",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Only when VS Code is not the active window",
+            "Always",
+            "Never"
+          ],
+          "default": "unfocused",
+          "description": "Operating-system notifications (Windows toast, macOS, Linux notify-send) for connections, connection requests, shared files, pulls, errors and library updates."
         },
         "srth.python.autoUpdate": {
           "type": "boolean",

@@ -1,6 +1,7 @@
 'use strict';
 // Collaboration with other PCs (VS Code side): approval prompt, lists of PCs and Scratch tabs, file sharing.
 const vscode = require('vscode');
+const { notify } = require('./notify');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -47,6 +48,7 @@ async function enable(server) {
     port: cfg().get('collaboration.port'),
     askApproval: async info => {
       const sc = info.scratch.length ? `\nIts Scratch tabs: ${info.scratch.join(', ')}` : '';
+      notify('SRTH Sync: connection request', `The PC "${info.machine}" (${info.address}) wants to connect. Open VS Code to answer.`);
       const a = await vscode.window.showWarningMessage(`The PC "${info.machine}" (${info.address}) wants to connect and collaborate on this project.${sc}`, { modal: true }, 'Allow', 'Deny');
       return a === 'Allow';
     },
@@ -55,11 +57,13 @@ async function enable(server) {
     log(`PC "${info.machine}" (${info.address}) connected`);
     const root = getRoot();
     if (root) { try { server.hub.send(info.id, { type: 'peer-snapshot', files: readTextFiles(root) }); } catch (e) { log('snapshot: ' + e.message); } }
+    notify('SRTH Sync', `"${info.machine}" is now connected.`);
     vscode.window.showInformationMessage(`"${info.machine}" is now connected.`);
   });
   server.on('peer-snapshot', async ({ files, from }) => {
     const root = getRoot(); const names = Object.keys(files);
     if (!root || !names.length) return;
+    notify('SRTH Sync', `"${from.machine}" shares ${names.length} project files. Open VS Code to apply them.`);
     const a = await vscode.window.showInformationMessage(`"${from.machine}" shares ${names.length} project files. Write them into ${root}? (existing files with the same name are replaced; costumes/sounds are not shared)`, { modal: true }, 'Apply');
     if (a !== 'Apply') return;
     for (const n of names) writeShared(root, n, files[n]);

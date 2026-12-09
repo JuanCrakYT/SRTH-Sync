@@ -14,6 +14,7 @@ const dbg = require('./debugger-panel');
 const collab = require('./collab');
 const colors = require('./colors');
 const pylib = require('./pylib');
+const { notify } = require('./notify');
 let ctxRef = null, upd = { commits: [], etag: null, at: 0, error: null }, updTimer = null;
 let assetsDirty = false, lastPush = 0, browserDirty = false, pushTimer = null, hello = null;
 
@@ -57,13 +58,13 @@ async function startServer(silent) {
   server = s;
   global.__srv = s;
   s.on('hello', async (h, c) => { hello = h; versionsInfo(false).then(v => s.notify({ kind: 'status', installed: v.installed, latest: v.latest, behind: v.behind, repo: v.repo }, c)).catch(() => {});
-    log(`browser connected (${h.client} v${h.version})`); browserDirty = false; updateStatus(); collab.refresh();
+    log(`browser connected (${h.client} v${h.version})`); notify('SRTH Sync', `Scratch connected (${h.client})`); browserDirty = false; updateStatus(); collab.refresh();
     if (!root) {
       const a = await vscode.window.showInformationMessage('Browser connected, but no .srth project is open. Pull the project from the browser into a folder?', 'Pull', 'No');
       if (a === 'Pull') await pull(true);
     } else if (cfg().get('autoPush') && !browserDirty) { /* nothing is sent on connect: avoids overwriting the browser */ }
   });
-  s.on('disconnect', () => { log('browser disconnected'); updateStatus(); collab.refresh(); });
+  s.on('disconnect', () => { log('browser disconnected'); notify('SRTH Sync', 'Scratch disconnected'); updateStatus(); collab.refresh(); });
   s.on('dbg', m => dbg.onBrowserMessage(m));
   s.on('hello', () => dbg.onBrowserConnected());
   s.on('changed', () => { if (Date.now() - lastPush > 4000) { browserDirty = true; updateStatus(); } });
@@ -140,7 +141,7 @@ async function push(only, quiet) {
   if (!server || !server.connected) return quiet ? null : vscode.window.showWarningMessage('No browser connected.');
   let p;
   try { p = buildApplyPayload(core.readFolder(root), only); }
-  catch (e) { if (e.details) { publish(e.details, true); vscode.window.showErrorMessage(`Not sent: ${e.details.length} syntax error(s) (see Problems).`); } else vscode.window.showErrorMessage(e.message); return; }
+  catch (e) { if (e.details) { publish(e.details, true); { notify('SRTH Sync', `Not sent: ${e.details.length} syntax error(s)`); vscode.window.showErrorMessage(`Not sent: ${e.details.length} syntax error(s) (see Problems).`); } } else vscode.window.showErrorMessage(e.message); return; }
   diag.clear();
   try {
     lastPush = Date.now();
@@ -207,6 +208,7 @@ async function pull(askFolder) {
     browserDirty = false; updateStatus();
     log(`pull: ${write.size} file(s) written, ${kept.length} code file(s) unchanged`);
     if (!root && target) { root = target; await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(target)); }
+    notify('SRTH Sync', `Project pulled: ${write.size} file(s) updated.`);
     vscode.window.showInformationMessage(`Project pulled: ${write.size} file(s) updated.`);
   } catch (e) { vscode.window.showErrorMessage('Could not pull the project: ' + e.message); }
 }
@@ -382,6 +384,7 @@ async function syncPythonLib(ctx, force) {
   log('Python library: ' + r.status + (r.message ? ' - ' + r.message : ''));
   if (r.status === 'ok') {
     if (ver) await ctx.globalState.update('srth.pylibVersion', ver);
+    notify('SRTH Sync', 'Python library updated (pygame / pygame-ce untouched).');
     if (force) vscode.window.showInformationMessage('SRTH: Python library updated (pygame / pygame-ce untouched).');
   } else if (force || r.status === 'failed') {
     vscode.window.showWarningMessage('SRTH: could not update the Python library: ' + r.message);
@@ -405,6 +408,7 @@ function activate(ctx) {
     colorize(vscode.window.activeTextEditor);
   }
   syncPythonLib(ctx, false).catch(e => log('Python library: ' + e.message));
+  ctx.subscriptions.push(vscode.commands.registerCommand('srth.testNotification', () => { const sent = require('./notify').send('SRTH Sync', 'System notifications work.'); vscode.window.showInformationMessage('SRTH: a system notification was requested (check your notification centre).'); return sent; }));
   ctx.subscriptions.push(vscode.commands.registerCommand('srth.updatePython', () => syncPythonLib(ctx, true)));
   collab.init({ getServer: () => server, getRoot: () => root, core, log }); collab.register(ctx); dbg.register(ctx);
   dbg.init(ctx, () => server, dbgStatus); dbg.refreshStatus(); dbgStatus.show(); ctx.subscriptions.push(dbgStatus);

@@ -2,7 +2,7 @@
 """Build (and optionally publish) a SRTH Sync release.
 
     python tools/release.py                 build dist/srth-sync-<version>.zip (program + Scratch VM + .vsix + wheel)
-    python tools/release.py --installer     also build the installer program with PyInstaller (a .exe on Windows)
+    python tools/release.py --installer     build the installer program with PyInstaller (a .exe on Windows, where it is built by default; --no-installer skips it)
     python tools/release.py --publish       also create a GitHub release with `gh` (needs `gh auth login`)
     python tools/release.py --pypi          also upload the wheel/sdist to PyPI with twine (needs a token)
     python tools/release.py --skip-tests --no-vsix
@@ -53,7 +53,8 @@ def main():
     ap.add_argument("--version", help="override the version (default: package.json)")
     ap.add_argument("--skip-tests", action="store_true")
     ap.add_argument("--no-vsix", action="store_true")
-    ap.add_argument("--installer", action="store_true", help="build the installer executable (needs `pip installer/srth_installer.pyinstaller`; builds for the OS you run it on)")
+    ap.add_argument("--installer", action="store_true", help="build the installer executable (on Windows this is the default; other systems build a program for that system)")
+    ap.add_argument("--no-installer", action="store_true", help="do not build the installer .exe (Windows)")
     ap.add_argument("--no-vm", action="store_true", help="do not bundle the Scratch VM")
     ap.add_argument("--publish", action="store_true")
     ap.add_argument("--pypi", action="store_true")
@@ -144,7 +145,11 @@ def main():
     shutil.rmtree(stage)
     print("Built", zpath)
     installer = None
-    if a.installer:
+    if (a.installer or (os.name == "nt" and not a.no_installer)) and not a.no_installer:
+        if subprocess.run([sys.executable, "-c", "import PyInstaller"], capture_output=True).returncode != 0:
+            print("PyInstaller is missing: installing it (pip install pyinstaller)")
+            if not sh([sys.executable, "-m", "pip", "install", "pyinstaller"], check=False):
+                sys.exit("ERROR: could not install PyInstaller; run `pip install pyinstaller` or use --no-installer.")
         osname = {"nt": "windows", "posix": "mac" if sys.platform == "darwin" else "linux"}[os.name]
         name = f"SrthSync-Setup-{version}-{osname}"
         sep = ";" if os.name == "nt" else ":"

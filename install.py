@@ -2,7 +2,7 @@
 """Scratch SRTH installer (shipped inside every release).
 
 Installs the program into a FIXED folder and the extension into VS Code:
-    Windows  %LOCALAPPDATA%\\ScratchSrth      macOS  ~/Library/Application Support/ScratchSrth      Linux  ~/.local/share/scratch-srth
+    Windows  %LOCALAPPDATA%\\SrthSync      macOS  ~/Library/Application Support/SrthSync      Linux  ~/.local/share/scratch-srth
 
     python install.py              install / update
     python install.py --dir PATH   use another folder
@@ -26,9 +26,9 @@ EXT_ID = "juancrakyt.scratch-srth"
 def default_dir():
     s = platform.system()
     if s == "Windows":
-        return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~\\AppData\\Local"), "ScratchSrth")
+        return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~\\AppData\\Local"), "SrthSync")
     if s == "Darwin":
-        return os.path.expanduser("~/Library/Application Support/ScratchSrth")
+        return os.path.expanduser("~/Library/Application Support/SrthSync")
     return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "scratch-srth")
 
 

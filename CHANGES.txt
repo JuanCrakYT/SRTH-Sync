@@ -32,7 +32,7 @@ ROUND 8
 - The Scratch VM you supplied is now vendored in vendor/scratch-vm (source only, BSD-3-Clause) and bundled (with its production
   node_modules) into every release; tests use it by default.
 - install.py is REMOVED (delete it). New installer: installer/srth_installer.py. `python tools/release.py --installer` builds it with PyInstaller
-  (.exe on Windows). GUI: folder (default %LOCALAPPDATA%\ScratchSrth), version (bundled or any GitHub release), VS Code extension, VM, PATH, pip.
+  (.exe on Windows). GUI: folder (default %LOCALAPPDATA%\SrthSync), version (bundled or any GitHub release), VS Code extension, VM, PATH, pip.
   --silent for scripts, --uninstall, Apps & features entry on Windows. .github/workflows/release.yml builds Windows/macOS/Linux installers on v* tags.
 - docs/ADDON_PR.md rewritten so it only states what is in the project.
 

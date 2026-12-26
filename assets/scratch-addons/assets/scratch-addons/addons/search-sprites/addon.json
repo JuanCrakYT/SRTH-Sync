@@ -1,0 +1,39 @@
+{
+  "name": "Sprite pane search",
+  "description": "Adds a search box to the sprite pane to search for sprites by name.",
+  "credits": [
+    {
+      "name": "BarelySmooth",
+      "link": "https://scratch.mit.edu/users/BarelySmooth/"
+    },
+    {
+      "name": "GarboMuffin"
+    },
+    {
+      "name": "Maximouse",
+      "link": "https://scratch.mit.edu/users/Maximouse/"
+    }
+  ],
+  "userstyles": [
+    {
+      "url": "search-bar.css",
+      "matches": ["projects"]
+    }
+  ],
+  "userscripts": [
+    {
+      "url": "userscript.js",
+      "matches": ["projects"]
+    }
+  ],
+  "dynamicEnable": true,
+  "dynamicDisable": true,
+  "versionAdded": "1.24.0",
+  "latestUpdate": {
+    "version": "1.40.0",
+    "temporaryNotice": "The search bar is now below the sprite list, next to the add button."
+  },
+  "tags": ["editor", "recommended"],
+  "enabledByDefault": false,
+  "libraries": ["scratch-gui"]
+}

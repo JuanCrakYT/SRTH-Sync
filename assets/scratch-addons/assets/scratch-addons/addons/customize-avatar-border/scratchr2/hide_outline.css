@@ -1,0 +1,4 @@
+#comments .avatar:not(.avatar-badge),
+.postavatar img:not(.avatar-badge) {
+  box-shadow: none;
+}

@@ -1,0 +1,285 @@
+{
+  "name": "srth-sync",
+  "displayName": "SRTH Sync",
+  "description": "Write Scratch projects as .srth text code and sync them with the browser (srth-sync addon).",
+  "version": "1.1.1",
+  "icon": "assets/logo.png",
+  "publisher": "juancrakyt",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JuanCrakYT/Scratch-Conversor"
+  },
+  "readme": "README.md",
+  "license": "GPL-3.0-only",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "workspaceContains:**/stage.srth",
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "srth",
+        "aliases": [
+          "SRTH Sync",
+          "srth"
+        ],
+        "extensions": [
+          ".srth"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "srth",
+        "scopeName": "source.srth",
+        "path": "./syntaxes/srth.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "srth.testNotification",
+        "title": "SRTH: Test system notification"
+      },
+      {
+        "command": "srth.updatePython",
+        "title": "SRTH: Update the Python library"
+      },
+      {
+        "command": "srth.startServer",
+        "title": "SRTH: Start Server"
+      },
+      {
+        "command": "srth.stopServer",
+        "title": "SRTH: Stop Server"
+      },
+      {
+        "command": "srth.push",
+        "title": "SRTH: Push to Browser"
+      },
+      {
+        "command": "srth.pushFull",
+        "title": "SRTH: Push Full Project to Browser (reload)"
+      },
+      {
+        "command": "srth.pull",
+        "title": "SRTH: Pull from Browser"
+      },
+      {
+        "command": "srth.greenFlag",
+        "title": "SRTH: Green Flag"
+      },
+      {
+        "command": "srth.stopAll",
+        "title": "SRTH: Stop All"
+      },
+      {
+        "command": "srth.check",
+        "title": "SRTH: Check Project"
+      },
+      {
+        "command": "srth.newProject",
+        "title": "SRTH: New Project"
+      },
+      {
+        "command": "srth.importSb3",
+        "title": "SRTH: Import .sb3"
+      },
+      {
+        "command": "srth.exportSb3",
+        "title": "SRTH: Export .sb3"
+      },
+      {
+        "command": "srth.menu",
+        "title": "SRTH: Show Menu"
+      },
+      {
+        "command": "srth.debugger",
+        "title": "SRTH: Open Debugger",
+        "icon": "$(bug)"
+      },
+      {
+        "command": "srth.toggleUnofficial",
+        "title": "SRTH: Ignore Unrecognized Blocks (toggle, this object)"
+      },
+      {
+        "command": "srth.checkUpdates",
+        "title": "SRTH: Check for Updates"
+      },
+      {
+        "command": "srth.versions",
+        "title": "SRTH: Versions (install / roll back)"
+      },
+      {
+        "command": "srth.collabConnect",
+        "title": "SRTH: Connect to PC (collaboration)"
+      },
+      {
+        "command": "srth.collabPeers",
+        "title": "SRTH: Active PCs"
+      },
+      {
+        "command": "srth.scratchClients",
+        "title": "SRTH: Connected Scratch Tabs"
+      }
+    ],
+    "configuration": {
+      "title": "SRTH Sync",
+      "properties": {
+        "srth.port": {
+          "type": "number",
+          "default": 8765,
+          "description": "Port of the local server (must match the addon setting)."
+        },
+        "srth.repo": {
+          "type": "string",
+          "default": "JuanCrakYT/Scratch-Conversor",
+          "description": "GitHub repository (user/repo) that commits and versions are read from."
+        },
+        "srth.branch": {
+          "type": "string",
+          "default": "main",
+          "description": "Rama a vigilar."
+        },
+        "srth.programFolder": {
+          "type": "string",
+          "default": "",
+          "description": "'SRTH Sync' program folder (the one containing assets/scratch-addons). If set, installing a version also updates it (browser addon, CLI, docs). Empty = VS Code extension only."
+        },
+        "srth.checkUpdates": {
+          "type": "boolean",
+          "default": true,
+          "description": "Avisar cuando haya un commit nuevo en GitHub."
+        },
+        "srth.updateCheckMinutes": {
+          "type": "number",
+          "default": 10,
+          "description": "How often to check GitHub, in minutes (minimum 5)."
+        },
+        "srth.diffOnPull": {
+          "type": "boolean",
+          "default": true,
+          "description": "Before applying a 'Pull from Browser', show a diff of the files that will change and ask for confirmation."
+        },
+        "srth.autoStart": {
+          "type": "boolean",
+          "default": true,
+          "description": "Iniciar el servidor al abrir un proyecto .srth."
+        },
+        "srth.autoPush": {
+          "type": "boolean",
+          "default": true,
+          "description": "Push to the browser every time you save a .srth / data.json file."
+        },
+        "srth.allowedOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "https://scratch.mit.edu",
+            "https://scratchfoundation.github.io",
+            "http://localhost:8601",
+            "http://127.0.0.1:8601",
+            "https://turbowarp.org"
+          ],
+          "description": "Web origins allowed to connect to the server."
+        },
+        "srth.notifications.os": {
+          "type": "string",
+          "enum": [
+            "unfocused",
+            "always",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Only when VS Code is not the active window",
+            "Always",
+            "Never"
+          ],
+          "default": "unfocused",
+          "description": "Operating-system notifications (Windows toast, macOS, Linux notify-send) for connections, connection requests, shared files, pulls, errors and library updates."
+        },
+        "srth.python.autoUpdate": {
+          "type": "boolean",
+          "default": true,
+          "description": "When the extension is updated, also update the `srth` Python library (pip install --no-deps, so pygame / pygame-ce is never touched)."
+        },
+        "srth.python.path": {
+          "type": "string",
+          "default": "",
+          "description": "Python executable used to update the library (empty = python3 / py -3 / python from PATH)."
+        },
+        "srth.collaboration.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Let other PCs ask to connect (you always get a prompt with the PC's name). Listens on the collaboration port on your network."
+        },
+        "srth.collaboration.name": {
+          "type": "string",
+          "default": "",
+          "description": "Name shown to other PCs (default: this computer's name)."
+        },
+        "srth.collaboration.port": {
+          "type": "integer",
+          "default": 8766,
+          "description": "Port used between PCs."
+        },
+        "srth.blockColors": {
+          "type": "string",
+          "enum": [
+            "token",
+            "line",
+            "off"
+          ],
+          "default": "token",
+          "enumDescriptions": [
+            "Colour every word, bracket and operator with the colour of the block it belongs to (like Scratch)",
+            "Tint the whole line of each block",
+            "No colours"
+          ],
+          "description": "How .srth code is coloured. Strings, numbers and comments keep your theme's colours."
+        }
+      }
+    },
+    "menus": {
+      "editor/title": [
+        {
+          "command": "srth.debugger",
+          "when": "resourceLangId == srth",
+          "group": "navigation"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "srthSidebar",
+          "title": "SRTH Sync",
+          "icon": "media/icons/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "srthSidebar": [
+        {
+          "id": "srthDebugger",
+          "name": "Debugger",
+          "type": "webview"
+        },
+        {
+          "id": "srthConnections",
+          "name": "Connections"
+        }
+      ]
+    }
+  }
+}

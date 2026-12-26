@@ -1,0 +1,79 @@
+{
+  "name": "Hide delete button",
+  "description": "Hides delete button (trash can icon) from sprites, costumes and sounds. They can still be deleted using the right click context menu or by holding the Shift key.",
+  "tags": ["editor", "featured"],
+  "relatedAddons": ["no-sprite-confirm"],
+  "info": [
+    {
+      "text": "Tip: If you accidentally delete a sprite, costume, or sound, you can undo the deletion by clicking Edit in the menu bar then Restore.",
+      "id": "restoretip"
+    }
+  ],
+  "versionAdded": "1.19.0",
+  "dynamicEnable": true,
+  "dynamicDisable": true,
+  "updateUserstylesOnSettingsChange": true,
+  "settings": [
+    {
+      "name": "Sprites",
+      "id": "sprites",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "name": "Costumes and backdrops",
+      "id": "costumes",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "name": "Sounds",
+      "id": "sounds",
+      "type": "boolean",
+      "default": true
+    }
+  ],
+  "userstyles": [
+    {
+      "url": "sprites.css",
+      "matches": ["projects"],
+      "if": {
+        "settings": {
+          "sprites": true
+        }
+      }
+    },
+    {
+      "url": "costumes.css",
+      "matches": ["projects"],
+      "if": {
+        "settings": {
+          "costumes": true
+        }
+      }
+    },
+    {
+      "url": "sounds.css",
+      "matches": ["projects"],
+      "if": {
+        "settings": {
+          "sounds": true
+        }
+      }
+    },
+    {
+      "url": "show-trash-shortcut.css",
+      "matches": ["projects"]
+    }
+  ],
+  "userscripts": [
+    {
+      "url": "userscript.js",
+      "matches": ["projects"]
+    }
+  ],
+  "latestUpdate": {
+    "version": "1.43.0",
+    "temporaryNotice": "You can now hold Shift to show delete buttons."
+  }
+}

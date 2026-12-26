@@ -1,0 +1,75 @@
+[class*="stage-header_stage-menu-wrapper"],
+[class*="controls_controls-container_"],
+[class*="stage-header_stage-size-row"],
+[class*="stage-header_rightSection_"],
+.sa-vol-slider-inner {
+  flex-direction: row-reverse;
+}
+
+.sa-fullscreen [dir="ltr"] .sa-gamepad-container {
+  margin-right: 0;
+  margin-left: 0.25rem;
+}
+
+.sa-fullscreen [dir="rtl"] .sa-gamepad-container {
+  margin-left: 0;
+  margin-right: 0.25rem;
+}
+
+[class*="green-flag_green-flag-button_"] {
+  order: -1;
+}
+
+.pause-btn {
+  order: -2;
+}
+
+[class*="stop-all_stop-all-button_"] {
+  order: -3;
+}
+
+[dir="ltr"] .sa-vol-slider-input {
+  margin-right: 3px;
+}
+
+[dir="rtl"] .sa-vol-slider-input {
+  margin-left: 3px;
+}
+
+/* The following rules are for the hover state of the
+   volume slider. If the slider is always shown, it will
+   have position: static, so these properties will have
+   no effect. */
+[dir="ltr"] .sa-vol-slider-inner {
+  left: auto;
+  right: 0.25rem;
+}
+[dir="rtl"] .sa-vol-slider-inner {
+  right: auto;
+  left: 0.25rem;
+}
+
+/* animated-thumb compatibility */
+[class*="stage-header_rightSection_"] {
+  position: relative;
+}
+
+.sa-set-thumbnail-dropdown-container {
+  order: -1;
+  position: static;
+}
+
+[dir="ltr"] .sa-set-thumbnail-upload-button {
+  right: auto;
+  left: 0;
+}
+
+[dir="rtl"] .sa-set-thumbnail-upload-button {
+  left: auto;
+  right: 0;
+}
+
+[dir="rtl"] .sa-animated-thumb-tooltip {
+  right: auto;
+  left: -136px;
+}

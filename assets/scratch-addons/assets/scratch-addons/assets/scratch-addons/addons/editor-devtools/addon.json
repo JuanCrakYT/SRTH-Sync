@@ -1,0 +1,37 @@
+{
+  "name": "Developer tools",
+  "description": "Adds options to copy/cut/paste blocks, swap variables, and make space to the right click context menu.",
+  "credits": [
+    {
+      "name": "griffpatch"
+    },
+    {
+      "name": "Chrome_Cat",
+      "link": "https://scratch.mit.edu/users/Chrome_Cat/"
+    }
+  ],
+  "settings": [
+    {
+      "name": "Paste blocks at mouse cursor",
+      "id": "enablePasteBlocksAtMouse",
+      "type": "boolean",
+      "default": true
+    }
+  ],
+  "dynamicEnable": true,
+  "userscripts": [
+    {
+      "url": "userscript.js",
+      "matches": ["projects"]
+    }
+  ],
+  "userstyles": [
+    {
+      "url": "../../libraries/common/cs/blockly-menu-separators.css",
+      "matches": ["projects"]
+    }
+  ],
+  "versionAdded": "1.0.0",
+  "tags": ["editor", "codeEditor", "recommended"],
+  "enabledByDefault": true
+}

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "srth"
+version = "1.1.1"
+description = "Run SRTH Sync projects (.srth text code) in pygame, and read/edit them from Python"
+readme = "python/README.md"
+requires-python = ">=3.8"
+license = { text = "GPL-3.0-only" }
+authors = [{ name = "JuanCrakYT" }]
+keywords = ["scratch", "srth", "pygame", "scratch-vm"]
+dependencies = ["nodejs-wheel-binaries>=18"]
+
+[project.optional-dependencies]
+# srth works with either package (both provide the `pygame` module): pip install "srth[pygame]" or "srth[pygame-ce]"
+pygame = ["pygame>=2.1"]
+pygame-ce = ["pygame-ce>=2.1"]
+
+[project.urls]
+Homepage = "https://github.com/JuanCrakYT/Scratch-Conversor"
+
+[project.scripts]
+srth = "srth.__main__:main"
+scratch = "srth.__main__:main"
+
+[tool.setuptools]
+package-dir = { "" = "python" }
+packages = ["srth"]
+
+[tool.setuptools.package-data]
+srth = ["_js/*.js", "_js/*/*.js", "_js/*/*/*.js"]

@@ -1,0 +1,1 @@
+Copy of scratch-vm (develop) supplied by the project owner; scratch-vm is BSD-3-Clause (see LICENSE). Install deps with: npm install --omit=dev --ignore-scripts

@@ -248,7 +248,7 @@ class Compiler {
     if (lit !== undefined && (type === 'note' || type === 'matrix')) this.checkSpecial(type, lit, line);
     if (lit !== undefined) { const sh = this.shadowPrim(type, lit, parent); return { name: slot.name, block: sh.id, shadow: sh.id }; }
     const bid = this.expr(node, type, parent);
-    const sh = this.shadowPrim(type, '', parent);
+    const sh = this.shadowPrim(type, type === 'color' ? '#000000' : '', parent);
     return { name: slot.name, block: bid, shadow: sh.id };
   }
   checkSpecial(type, lit, line) {
@@ -340,7 +340,7 @@ class Compiler {
     const lit = this.literal(node, type);
     if (lit !== undefined) { const sh = this.shadowPrim(type, lit, parent); return { name, block: sh.id, shadow: sh.id }; }
     const bid = this.expr(node, type, parent);
-    const sh = this.shadowPrim(type, '', parent);
+    const sh = this.shadowPrim(type, type === 'color' ? '#000000' : '', parent);
     return { name, block: bid, shadow: sh.id };
   }
   binop(node, parent) {
